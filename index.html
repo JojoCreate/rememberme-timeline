@@ -86,14 +86,13 @@
     display: block;
   }
 
-  /* Rechte Touch-Zonen (ersetzen die beiden Hardware-Knöpfe) */
   .right-zones {
     position: absolute;
     top: 0;
     right: 0;
     width: 24%;
-    min-width: 84px;
-    max-width: 160px;
+    min-width: 88px;
+    max-width: 165px;
     height: 100%;
     display: flex;
     flex-direction: column;
@@ -105,14 +104,14 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border-left: 1px dashed rgba(255,255,255,0.16);
+    border-left: 1px dashed rgba(255,255,255,0.18);
     background: rgba(255,255,255,0.015);
     transition: background 0.12s ease;
     cursor: pointer;
   }
 
   .touch-zone:first-child {
-    border-bottom: 1px dashed rgba(255,255,255,0.16);
+    border-bottom: 1px dashed rgba(255,255,255,0.18);
   }
 
   .touch-zone.active {
@@ -121,9 +120,10 @@
 
   .zone-hint {
     font-size: 11px;
-    color: rgba(255,255,255,0.35);
+    color: rgba(255,255,255,0.42);
     text-align: center;
     padding: 6px;
+    line-height: 1.35;
     pointer-events: none;
   }
 
@@ -150,8 +150,9 @@
 <div class="app">
   <div class="topbar">
     <span class="screen-pill" id="screenLabel">Screen 1/4 · Dauer</span>
-    <div style="display:flex;gap:8px;">
-      <button class="btn-top" id="btnScreen">Screen +1</button>
+    <div style="display:flex;gap:6px;">
+      <button class="btn-top" id="btnPrev">← Zurück</button>
+      <button class="btn-top" id="btnNext">Vor →</button>
       <button class="btn-top" id="btnFullscreen">Vollbild</button>
     </div>
   </div>
@@ -161,10 +162,10 @@
 
     <div class="right-zones">
       <div class="touch-zone" id="zoneTopRight" aria-label="Oben rechts">
-        <span class="zone-hint">OBEN RECHTS<br/>(Knopf 1)</span>
+        <span class="zone-hint">OBEN RECHTS<br/>+ Wert / Start-Pause</span>
       </div>
       <div class="touch-zone" id="zoneBottomRight" aria-label="Unten rechts">
-        <span class="zone-hint">UNTEN RECHTS<br/>(Knopf 2)</span>
+        <span class="zone-hint">UNTEN RECHTS<br/>Kurz: - / Vor<br/>Hold (2 Runden): Zurück</span>
       </div>
     </div>
 
@@ -176,14 +177,14 @@
 const canvas = document.getElementById("lcd");
 const ctx = canvas.getContext("2d");
 const screenLabel = document.getElementById("screenLabel");
-const btnScreen = document.getElementById("btnScreen");
+const btnPrev = document.getElementById("btnPrev");
+const btnNext = document.getElementById("btnNext");
 const btnFullscreen = document.getElementById("btnFullscreen");
 const zoneTopRight = document.getElementById("zoneTopRight");
 const zoneBottomRight = document.getElementById("zoneBottomRight");
 const holdRing = document.getElementById("holdRing");
 
-// Zustand
-let screen = 0; // 0: Dauer einstellen, 1: Abgabe/Ende einstellen, 2: Puffer/Warnung, 3: Hauptscreen
+let screen = 0; // 0: Dauer, 1: Abgabe/Ende, 2: Übersicht, 3: Hauptscreen
 let durationMin = 25;
 let running = false;
 let remainingSec = durationMin * 60;
@@ -191,10 +192,18 @@ let startTimeMs = null;
 let endTimeMs = null;
 let blinkPhase = 0;
 
-// 2-Runden-Hold Zustand (z. B. langes Drücken unten rechts für Screen-Wechsel)
+// 2-Runden-Hold Zustand
 let holdStartMs = null;
 let holdRound = 0;
 let holdActive = false;
+let holdTriggered = false;
+
+const names = [
+  "Screen 1/4 · Dauer",
+  "Screen 2/4 · Abgabezeit",
+  "Screen 3/4 · Übersicht",
+  "Screen 4/4 · Hauptscreen"
+];
 
 function resizeCanvas() {
   const dpr = window.devicePixelRatio || 1;
@@ -206,6 +215,15 @@ function resizeCanvas() {
 
 window.addEventListener("resize", resizeCanvas);
 resizeCanvas();
+
+function updateScreenLabel() {
+  screenLabel.textContent = names[screen];
+}
+
+function stepScreen(delta) {
+  screen = (screen + delta + 4) % 4;
+  updateScreenLabel();
+}
 
 function formatClock(ms) {
   const d = new Date(ms);
@@ -221,17 +239,6 @@ function formatCountdown(sec) {
   return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
 }
 
-function nextScreen() {
-  screen = (screen + 1) % 4;
-  const names = [
-    "Screen 1/4 · Dauer",
-    "Screen 2/4 · Abgabezeit",
-    "Screen 3/4 · Übersicht",
-    "Screen 4/4 · Hauptscreen"
-  ];
-  screenLabel.textContent = names[screen];
-}
-
 function toggleRun() {
   if (!running) {
     running = true;
@@ -242,13 +249,10 @@ function toggleRun() {
   }
 }
 
-// Knopf 1 (oben rechts): Wert erhöhen / im Hauptscreen Start-Pause
+// Oben rechts: Wert erhöhen oder Start/Pause
 function onTopRightPress() {
   zoneTopRight.classList.add("active");
-  if (screen === 0) {
-    durationMin = Math.min(180, durationMin + 5);
-    if (!running) remainingSec = durationMin * 60;
-  } else if (screen === 1) {
+  if (screen === 0 || screen === 1) {
     durationMin = Math.min(180, durationMin + 5);
     if (!running) remainingSec = durationMin * 60;
   } else {
@@ -260,30 +264,33 @@ function onTopRightRelease() {
   zoneTopRight.classList.remove("active");
 }
 
-// Knopf 2 (unten rechts): Kurz = Wert senken / Screen weiter, Lang (2-Runden-Hold) = Screen-Wechsel
+// Unten rechts: Kurz = Wert senken / Screen Vor, 2-Runden-Hold = Screen Zurück
 function onBottomRightPress() {
   zoneBottomRight.classList.add("active");
   holdStartMs = Date.now();
+  holdRound = 0;
   holdActive = true;
+  holdTriggered = false;
   holdRing.classList.add("visible");
 }
 
 function onBottomRightRelease() {
   zoneBottomRight.classList.remove("active");
-  if (holdActive) {
+  if (holdActive && !holdTriggered) {
     const heldMs = Date.now() - holdStartMs;
     if (heldMs < 450) {
       if (screen === 0 || screen === 1) {
         durationMin = Math.max(5, durationMin - 5);
         if (!running) remainingSec = durationMin * 60;
       } else {
-        nextScreen();
+        stepScreen(1);
       }
     }
   }
   holdActive = false;
   holdStartMs = null;
   holdRound = 0;
+  holdTriggered = false;
   holdRing.classList.remove("visible");
   holdRing.style.transform = "rotate(0deg)";
 }
@@ -304,7 +311,8 @@ function bindZone(el, onDown, onUp) {
 bindZone(zoneTopRight, onTopRightPress, onTopRightRelease);
 bindZone(zoneBottomRight, onBottomRightPress, onBottomRightRelease);
 
-btnScreen.addEventListener("click", nextScreen);
+btnPrev.addEventListener("click", () => stepScreen(-1));
+btnNext.addEventListener("click", () => stepScreen(1));
 
 btnFullscreen.addEventListener("click", async () => {
   try {
@@ -327,25 +335,23 @@ function tick() {
     }
   }
 
-  // 2-Runden-Hold auswerten (ca. 1.6s pro Runde)
   if (holdActive && holdStartMs) {
     const elapsed = now - holdStartMs;
     const roundDuration = 1400;
     const deg = ((elapsed % roundDuration) / roundDuration) * 360;
     holdRing.style.transform = `rotate(${deg}deg)`;
     const currentRound = Math.floor(elapsed / roundDuration) + 1;
-    if (currentRound >= 2 && currentRound !== holdRound) {
+    if (currentRound >= 2 && !holdTriggered) {
       holdRound = currentRound;
-      nextScreen();
-      holdActive = false;
-      holdStartMs = null;
-      holdRing.classList.remove("visible");
+      holdTriggered = true;
+      stepScreen(-1);
     }
   }
 
   const w = canvas.getBoundingClientRect().width;
   const h = canvas.getBoundingClientRect().height;
-  const drawW = Math.max(120, w - Math.min(160, Math.max(84, w * 0.24)));
+  const zoneW = Math.min(165, Math.max(88, w * 0.24));
+  const drawW = Math.max(120, w - zoneW);
 
   ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = "#0b0d10";
@@ -363,23 +369,22 @@ function tick() {
     : "rgba(56, 189, 248, 0.20)";
   ctx.fillRect(0, 0, fillW, h);
 
-  // 2-Runden-Hold Rahmen-Indikator
+  // Umlaufender Rahmen (immer sichtbar, beim Halten farblich hervorgehoben)
+  ctx.lineWidth = holdActive ? 6 : 3;
   if (holdActive) {
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = holdRound >= 1 ? "#38bdf8" : "#f59e0b";
-    ctx.strokeRect(3, 3, drawW - 6, h - 6);
+    ctx.strokeStyle = holdTriggered ? "#22c55e" : (holdRound >= 1 || (Date.now() - holdStartMs) > 1400 ? "#38bdf8" : "#f59e0b");
+  } else {
+    ctx.strokeStyle = running ? "rgba(56, 189, 248, 0.55)" : "rgba(255, 255, 255, 0.24)";
   }
+  ctx.strokeRect(3, 3, drawW - 6, h - 6);
 
-  // Aktuelle Abgabezeit (mitwandernd)
   const projectedEndMs = running && endTimeMs ? endTimeMs : now + remainingSec * 1000;
   const startLabel = startTimeMs ? formatClock(startTimeMs) : formatClock(now);
   const endLabel = formatClock(projectedEndMs);
 
-  ctx.fillStyle = "#f3f6fa";
   ctx.textBaseline = "middle";
 
   if (screen === 3) {
-    // Hauptscreen: Start links, Timer Mitte, Ende rechts + PAUSE/START rechts
     ctx.font = "600 18px system-ui, sans-serif";
     ctx.textAlign = "left";
     ctx.fillStyle = "#98a2b3";
@@ -398,7 +403,6 @@ function tick() {
     ctx.fillStyle = running ? "#22c55e" : "#38bdf8";
     ctx.fillText(running ? "LÄUFT · Oben rechts = PAUSE" : "BEREIT · Oben rechts = START", drawW * 0.5, h * 0.84);
   } else {
-    // Einstell- und Übersichts-Screens (0, 1, 2)
     ctx.textAlign = "center";
     ctx.font = "700 22px system-ui, sans-serif";
     ctx.fillStyle = "#38bdf8";
