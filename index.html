@@ -2,45 +2,93 @@
 <html lang="de">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#090c10" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>Schulhelfer-Timer (320×170)</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <title>Schulhelfer-Timer</title>
   <style>
-    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; user-select: none; -webkit-user-select: none; }
+    :root {
+      --lcd-scale: 1;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
     body {
       margin: 0;
-      min-height: 100vh;
+      min-height: 100dvh;
       background: #090c10;
       color: #f8fafc;
       display: flex;
       flex-direction: column;
       align-items: center;
-      justify-content: center;
-      gap: 18px;
-      padding: 16px;
+      justify-content: space-between;
+      padding: 12px 14px 16px;
+      gap: 12px;
+      overflow-x: hidden;
     }
 
-    .board-bezel {
-      background: #181c24;
-      border: 3px solid #2d3545;
-      border-radius: 16px;
-      padding: 14px 28px 14px 18px;
-      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.7);
+    .top-utility {
+      width: 100%;
+      max-width: 440px;
       display: flex;
       align-items: center;
-      gap: 12px;
-      position: relative;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+
+    .pill-btn {
+      background: #141c28;
+      border: 1px solid #2a394f;
+      color: #e2e8f0;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .pill-btn:active {
+      background: #1e2c40;
+      transform: scale(0.97);
+    }
+
+    .stage-wrap {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+    }
+
+    .scale-box {
+      width: calc(320px * var(--lcd-scale));
+      height: calc(170px * var(--lcd-scale));
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
     .lcd-screen {
       width: 320px;
       height: 170px;
+      transform: scale(var(--lcd-scale));
+      transform-origin: center center;
       background: #0a0e14;
-      border: 1px solid #263244;
-      border-radius: 4px;
+      border: 2px solid #2b3a50;
+      border-radius: 10px;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.72);
       position: relative;
       overflow: hidden;
       display: flex;
@@ -51,10 +99,10 @@
     }
 
     .lcd-screen.flash-forward {
-      box-shadow: inset 0 0 22px rgba(56, 189, 248, 0.42);
+      box-shadow: inset 0 0 22px rgba(56, 189, 248, 0.45), 0 14px 34px rgba(0, 0, 0, 0.72);
     }
     .lcd-screen.flash-back {
-      box-shadow: inset 0 0 24px rgba(248, 113, 113, 0.48);
+      box-shadow: inset 0 0 24px rgba(248, 113, 113, 0.5), 0 14px 34px rgba(0, 0, 0, 0.72);
     }
 
     .growing-area {
@@ -68,9 +116,9 @@
       transition: width 0.3s linear, background-color 0.4s ease;
       pointer-events: none;
     }
-    .growing-area.warn { background: rgba(217, 145, 38, 0.40); }
+    .growing-area.warn { background: rgba(217, 145, 38, 0.42); }
     .growing-area.done {
-      background: rgba(190, 72, 54, 0.45);
+      background: rgba(190, 72, 54, 0.46);
       animation: pulseEnd 1.4s ease-in-out infinite;
     }
     @keyframes pulseEnd {
@@ -103,25 +151,6 @@
       position: relative;
       z-index: 2;
       width: 100%;
-    }
-
-    .hw-buttons {
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      height: 140px;
-    }
-    .hw-btn {
-      width: 14px;
-      height: 36px;
-      background: #334155;
-      border: 1px solid #475569;
-      border-radius: 4px;
-      cursor: pointer;
-    }
-    .hw-btn:active, .hw-btn.pressed {
-      background: #38bdf8;
-      transform: scale(0.92);
     }
 
     .top-bar {
@@ -286,139 +315,157 @@
     .vert-pause { color: #fbbf24; }
     .vert-start { color: #38bdf8; }
 
-    .controls-panel {
+    .touch-pad {
       width: 100%;
-      max-width: 366px;
-      background: #121822;
-      border: 1px solid #263244;
-      border-radius: 16px;
+      max-width: 440px;
+      background: #101620;
+      border: 1px solid #223044;
+      border-radius: 18px;
       padding: 12px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 10px;
     }
-    .btn-grid {
+
+    .row-2 {
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 8px;
+      gap: 10px;
     }
-    button {
+
+    .touch-btn {
+      min-height: 54px;
       border: 1px solid #334155;
-      border-radius: 10px;
-      padding: 11px 8px;
-      font-size: 13px;
-      font-weight: 600;
-      background: #1e293b;
+      border-radius: 14px;
+      background: #182232;
       color: #f8fafc;
+      font-size: 15px;
+      font-weight: 700;
       cursor: pointer;
       touch-action: manipulation;
-    }
-    button:active { transform: scale(0.97); }
-    button.accent { background: #0369a1; border-color: #0284c7; }
-    button.hold-btn { border-color: #38bdf8; }
-    .mini-row {
       display: flex;
-      justify-content: space-between;
       align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .touch-btn:active {
+      background: #223147;
+      transform: scale(0.98);
+    }
+    .touch-btn.primary {
+      background: #075985;
+      border-color: #0284c7;
+    }
+    .touch-btn.warn-btn {
+      background: #78350f;
+      border-color: #d97706;
+    }
+    .touch-btn.hold-zone {
+      min-height: 60px;
+      background: #111b29;
+      border: 1.5px solid #38bdf8;
+      color: #e0f2fe;
+      flex-direction: column;
+      gap: 2px;
+      font-size: 14px;
+    }
+    .touch-btn.hold-zone small {
       font-size: 11px;
+      font-weight: 500;
       color: #94a3b8;
     }
-    .app-status {
+    .touch-btn:disabled {
+      opacity: 0.38;
+      cursor: default;
+    }
+
+    .status-line {
+      display: flex;
+      justify-content: space-between;
       font-size: 11px;
-      color: #64748b;
-      text-align: center;
-      max-width: 366px;
+      color: #94a3b8;
+      padding: 0 2px;
     }
   </style>
 </head>
 <body>
 
-  <div class="board-bezel">
-    <div id="lcd" class="lcd-screen"></div>
-    <div class="hw-buttons">
-      <div id="hwTop" class="hw-btn" title="Oben (+ / Pause)"></div>
-      <div id="hwBottom" class="hw-btn" title="Unten (- / Start)"></div>
+  <div class="top-utility">
+    <span id="screenBadge">Screen 0 · Uhrzeit</span>
+    <button id="btnFullscreen" class="pill-btn" type="button">Vollbild</button>
+  </div>
+
+  <div class="stage-wrap">
+    <div id="scaleBox" class="scale-box">
+      <div id="lcd" class="lcd-screen"></div>
     </div>
   </div>
 
-  <div class="controls-panel">
-    <div class="btn-grid">
-      <button id="btnUp" class="accent">Oben (+ / Pause)</button>
-      <button id="btnDown">Unten (- / Start)</button>
-      <button id="btnBothShort">Beide kurz (Einheit)</button>
-      <button id="btnBothLong" class="hold-btn">Beide HALTEN (1. &amp; 2. Runde)</button>
+  <div class="touch-pad">
+    <div class="row-2">
+      <button id="btnTouchTop" class="touch-btn warn-btn" type="button">▲ Mehr / Pause</button>
+      <button id="btnTouchBottom" class="touch-btn primary" type="button">▼ Weniger / Start</button>
     </div>
-    <div class="mini-row">
-      <span id="modeInfo">320×170 · Default</span>
-      <span>Rot voll = 1 Screen zurück</span>
+
+    <div class="row-2">
+      <button id="btnTouchUnit" class="touch-btn" type="button">Einheit (STD/MIN/SEK)</button>
+      <button id="btnTouchHold" class="touch-btn hold-zone" type="button">
+        <span>Gedrückt halten</span>
+        <small>Cyan: Weiter · Rot: 1 zurück</small>
+      </button>
+    </div>
+
+    <div class="status-line">
+      <span id="pwaHint">Bereit</span>
+      <span>3 → 2 → 1 → 0</span>
     </div>
   </div>
-
-  <div id="pwaStatus" class="app-status"></div>
 
   <script>
-    (function setupStandalonePwa() {
-      const pwaStatusEl = document.getElementById("pwaStatus");
+    (function setupPwa() {
+      const hintEl = document.getElementById("pwaHint");
       const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
-
-      if (isStandalone) {
-        pwaStatusEl.textContent = "Läuft im Standalone-Modus (ohne Browser-Leiste)";
-      } else if (window.location.protocol === "file:") {
-        pwaStatusEl.textContent = "Lokale Datei: läuft im Browser · Für Standalone über GitHub Pages öffnen";
-      } else {
-        pwaStatusEl.textContent = "Über Browser-Menü zum Home-Bildschirm / als App hinzufügen";
-      }
-
-      try {
-        const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="36" fill="#090c10"/><rect x="16" y="16" width="160" height="160" rx="24" fill="none" stroke="#38bdf8" stroke-width="8"/><text x="96" y="112" text-anchor="middle" fill="#f8fafc" font-family="sans-serif" font-size="54" font-weight="800">T3</text></svg>`;
-        const iconUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(iconSvg);
-        const manifest = {
-          name: "Schulhelfer-Timer",
-          short_name: "Timer",
-          display: "standalone",
-          background_color: "#090c10",
-          theme_color: "#090c10",
-          start_url: "./",
-          icons: [{ src: iconUrl, sizes: "192x192", type: "image/svg+xml", purpose: "any" }]
-        };
-        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
-        const manifestUrl = URL.createObjectURL(manifestBlob);
-        const linkEl = document.createElement("link");
-        linkEl.rel = "manifest";
-        linkEl.href = manifestUrl;
-        document.head.appendChild(linkEl);
-      } catch (_) {}
+      hintEl.textContent = isStandalone
+        ? "App-Modus aktiv"
+        : window.location.protocol === "file:"
+          ? "Lokale Datei"
+          : "Über Browser-Menü zum Home-Bildschirm";
 
       if ("serviceWorker" in navigator && (window.location.protocol === "https:" || window.location.hostname === "localhost")) {
-        const swCode = `
-          const CACHE_NAME = "schulhelfer-timer-v1";
-          self.addEventListener("install", (event) => {
-            event.waitUntil(
-              caches.open(CACHE_NAME).then((cache) => cache.addAll(["./"]).catch(() => {}))
-            );
-            self.skipWaiting();
-          });
-          self.addEventListener("fetch", (event) => {
-            if (event.request.method !== "GET") return;
-            event.respondWith(
-              caches.match(event.request).then((cached) => cached || fetch(event.request).then((res) => {
-                const copy = res.clone();
-                caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
-                return res;
-              }).catch(() => cached))
-            );
-          });
-        `;
-        const swBlob = new Blob([swCode], { type: "application/javascript" });
-        const swUrl = URL.createObjectURL(swBlob);
-        navigator.serviceWorker.register(swUrl).catch(() => {});
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
       }
     })();
 
+    function updateLcdScale() {
+      const availW = Math.min(window.innerWidth - 28, 440);
+      const availH = Math.max(170, window.innerHeight - 230);
+      const scaleW = availW / 320;
+      const scaleH = availH / 170;
+      const scale = Math.max(0.9, Math.min(1.32, Math.min(scaleW, scaleH)));
+      document.documentElement.style.setProperty("--lcd-scale", scale.toFixed(3));
+    }
+    window.addEventListener("resize", updateLcdScale);
+    updateLcdScale();
+
+    const btnFullscreen = document.getElementById("btnFullscreen");
+    btnFullscreen.addEventListener("click", async () => {
+      try {
+        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen();
+          btnFullscreen.textContent = "Beenden";
+        } else if (document.fullscreenElement && document.exitFullscreen) {
+          await document.exitFullscreen();
+          btnFullscreen.textContent = "Vollbild";
+        }
+      } catch (_) {}
+    });
+
     const lcdEl = document.getElementById("lcd");
-    const modeInfoEl = document.getElementById("modeInfo");
-    const hwTopEl = document.getElementById("hwTop");
-    const hwBottomEl = document.getElementById("hwBottom");
+    const screenBadgeEl = document.getElementById("screenBadge");
+    const btnTouchTop = document.getElementById("btnTouchTop");
+    const btnTouchBottom = document.getElementById("btnTouchBottom");
+    const btnTouchUnit = document.getElementById("btnTouchUnit");
+    const btnTouchHold = document.getElementById("btnTouchHold");
 
     let currentScreen = 0;
     let hours = 0;
@@ -547,7 +594,7 @@
       }
     }
 
-    function pressBothShort() {
+    function pressUnitSwitch() {
       if (currentScreen === 1) {
         activeUnitIdx = (activeUnitIdx + 1) % units.length;
         renderScreen();
@@ -596,8 +643,6 @@
       if (holdStartTime !== null) return;
       holdStartTime = performance.now();
       actionCommitted = false;
-      hwTopEl.classList.add("pressed");
-      hwBottomEl.classList.add("pressed");
 
       const canGoForward = currentScreen < 3;
       const canGoBack = currentScreen > 0;
@@ -640,8 +685,6 @@
       holdStartTime = null;
       if (holdRafId) cancelAnimationFrame(holdRafId);
       holdRafId = null;
-      hwTopEl.classList.remove("pressed");
-      hwBottomEl.classList.remove("pressed");
       renderBorderState(false, 0);
     }
 
@@ -655,10 +698,9 @@
       cleanupHoldVisuals();
     }
 
-    function bindHoldRepeat(el, actionFn, hwEl) {
+    function bindHoldRepeat(el, actionFn) {
       const start = (e) => {
         if (e) e.preventDefault();
-        if (hwEl) hwEl.classList.add("pressed");
         actionFn();
         if (currentScreen === 1 || currentScreen === 2) {
           repeatTimeout = setTimeout(() => {
@@ -667,7 +709,6 @@
         }
       };
       const stop = () => {
-        if (hwEl) hwEl.classList.remove("pressed");
         clearTimeout(repeatTimeout);
         clearInterval(repeatInterval);
       };
@@ -696,17 +737,38 @@
       `;
     }
 
+    function syncTouchButtons() {
+      btnTouchUnit.disabled = currentScreen !== 1;
+      if (currentScreen === 0) {
+        btnTouchTop.disabled = true;
+        btnTouchBottom.disabled = true;
+        btnTouchTop.textContent = "▲ Mehr / Pause";
+        btnTouchBottom.textContent = "▼ Weniger / Start";
+      } else if (currentScreen === 1 || currentScreen === 2) {
+        btnTouchTop.disabled = false;
+        btnTouchBottom.disabled = false;
+        btnTouchTop.textContent = "▲ Mehr (+)";
+        btnTouchBottom.textContent = "▼ Weniger (-)";
+      } else {
+        btnTouchTop.disabled = false;
+        btnTouchBottom.disabled = false;
+        btnTouchTop.textContent = "PAUSE";
+        btnTouchBottom.textContent = "START";
+      }
+    }
+
     function renderScreen() {
       const nowStr = formatNowClock();
       const overlayHtml = buildHoldOverlay();
+      syncTouchButtons();
 
       if (currentScreen === 0) {
-        modeInfoEl.textContent = "320×170 · Default";
+        screenBadgeEl.textContent = "Screen 0 · Uhrzeit";
         lcdEl.innerHTML = `
           <div class="fg top-bar"><span>T-Display-S3</span><span>Bereit</span></div>
           <div class="fg center-area">
             <div class="big-clock">${nowStr.slice(0, 5)}</div>
-            <div class="sub-hint">Beide Knöpfe HALTEN</div>
+            <div class="sub-hint">Unten gedrückt halten</div>
           </div>
           <div class="fg bottom-bar">Cyan-Runde → Dauer einstellen</div>
           ${overlayHtml}
@@ -715,7 +777,7 @@
       }
 
       if (currentScreen === 1) {
-        modeInfoEl.textContent = `320×170 · Dauer (${units[activeUnitIdx].toUpperCase()})`;
+        screenBadgeEl.textContent = `Screen 1 · Dauer (${units[activeUnitIdx].toUpperCase()})`;
         lcdEl.innerHTML = `
           <div class="fg top-bar"><span>1/3 · Dauer</span><span>+/-</span></div>
           <div class="fg center-area">
@@ -736,7 +798,7 @@
               </div>
             </div>
           </div>
-          <div class="fg bottom-bar">Kurz: Einheit · Cyan: Weiter · Rot: Default</div>
+          <div class="fg bottom-bar">Einheit · Cyan: Weiter · Rot: Uhrzeit</div>
           ${overlayHtml}
         `;
         return;
@@ -750,7 +812,7 @@
         const bonusMin = Math.round(bonusSec / 60);
         const bonusLabel = bonusSec >= 60 ? `+${bonusMin} Min` : `+${bonusSec} Sek`;
 
-        modeInfoEl.textContent = `320×170 · Verlängerung (+${extraPercent}%)`;
+        screenBadgeEl.textContent = `Screen 2 · Verlängerung (+${extraPercent}%)`;
         lcdEl.innerHTML = `
           <div class="fg top-bar"><span>2/3 · Verlängerung</span><span>${bonusLabel}</span></div>
           <div class="fg center-area">
@@ -776,14 +838,14 @@
       const timeObj = formatHMS(remainingMs);
       const startDisplay = hasStartedOnce && startTimestamp ? formatShortClock(startTimestamp) : "--:--";
       const statusBar = !hasStartedOnce
-        ? "Unten START · Rot: Verlängerung"
+        ? "START drücken · Rot: Verlängerung"
         : isRunning
-          ? `Läuft (${Math.round(ratio * 100)} %) · Oben PAUSE`
+          ? `Läuft (${Math.round(ratio * 100)} %) · PAUSE möglich`
           : remainingMs <= 0
             ? "Zeit um · Rot: Verlängerung"
             : "Pause · Ende wandert mit";
 
-      modeInfoEl.textContent = isRunning ? "320×170 · Läuft" : "320×170 · Blinkt (Wartet/Pause)";
+      screenBadgeEl.textContent = isRunning ? "Screen 3 · Läuft" : "Screen 3 · Wartet / Pause";
       lcdEl.innerHTML = `
         <div class="growing-area ${areaClass}" style="width: ${widthPct}%;"></div>
         <div class="fg top-bar"><span>Timer (+${extraPercent}%)</span><span>${Math.round(ratio * 100)}%</span></div>
@@ -810,18 +872,14 @@
       `;
     }
 
-    bindHoldRepeat(document.getElementById("btnUp"), pressUp, hwTopEl);
-    bindHoldRepeat(document.getElementById("btnDown"), pressDown, hwBottomEl);
-    bindHoldRepeat(hwTopEl, pressUp, hwTopEl);
-    bindHoldRepeat(hwBottomEl, pressDown, hwBottomEl);
+    bindHoldRepeat(btnTouchTop, pressUp);
+    bindHoldRepeat(btnTouchBottom, pressDown);
+    btnTouchUnit.addEventListener("click", pressUnitSwitch);
 
-    document.getElementById("btnBothShort").addEventListener("click", pressBothShort);
-
-    const btnBothLong = document.getElementById("btnBothLong");
-    btnBothLong.addEventListener("pointerdown", startHold);
-    btnBothLong.addEventListener("pointerup", stopHold);
-    btnBothLong.addEventListener("pointerleave", stopHold);
-    btnBothLong.addEventListener("pointercancel", stopHold);
+    btnTouchHold.addEventListener("pointerdown", startHold);
+    btnTouchHold.addEventListener("pointerup", stopHold);
+    btnTouchHold.addEventListener("pointerleave", stopHold);
+    btnTouchHold.addEventListener("pointercancel", stopHold);
 
     setInterval(() => {
       if (holdStartTime !== null) return;
