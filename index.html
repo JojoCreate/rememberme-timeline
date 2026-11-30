@@ -1,218 +1,845 @@
 <!DOCTYPE html>
 <html lang="de">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-<title>RememberMe</title>
-<link rel="icon" href="icon-192.png">
-
-<style>
-
-html, body {
-    margin: 0;
-    height: 100%;
-    background: #1f1f1f;
-    color: white;
-    font-family: Arial, sans-serif;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-}
-
-/* ================= WRAPPER ================= */
-#loadingScreen {
-    text-align: center;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 22px;
-    position: relative;
-}
-
-/* ICON */
-#icon {
-    width: 90px;
-    height: 90px;
-    margin-bottom: 4px;
-}
-
-/* MAIN NOTE */
-#note {
-    font-size: 18px;
-    font-weight: 500;
-    max-width: 320px;
-    line-height: 1.4;
-    padding: 6px 10px;
-    text-align: center;
-    opacity: 0.95;
-}
-
-/* ================= BAR ================= */
-#barWrapper {
-    width: 340px;
-    height: 16px;
-    background: #444;
-    border-radius: 0px;
-    overflow: hidden;
-    position: relative;
-    margin-top: 6px;
-}
-
-#bar {
-    height: 100%;
-    width: 0%;
-    background: linear-gradient(90deg, #4caf50, #8bc34a);
-    transition: width 0.1s linear;
-}
-
-/* ================= POP NOTES ================= */
-.popNote {
-    position: absolute;
-    bottom: 200px;
-    background: #2ecc71;
-    color: #111;
-    padding: 10px 14px;
-    font-size: 13px;
-    border-radius: 8px;
-    max-width: 200px;
-    line-height: 1.3;
-    animation: floatUp 4.5s ease forwards;
-    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-}
-
-
-@keyframes floatUp {
-    0% {
-        transform: translateY(20px) scale(0.85);
-        opacity: 0;
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#090c10" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Schulhelfer-Timer (320×170)</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; user-select: none; -webkit-user-select: none; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #090c10;
+      color: #f8fafc;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      padding: 16px;
     }
-    15% {
-        transform: translateY(0px) scale(1);
-        opacity: 1;
-    }
-    85% {
-        opacity: 1;
-    }
-    100% {
-        transform: translateY(-60px) scale(0.98);
-        opacity: 0;
-    }
-}
 
-/* spacing helper */
-#stage {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-}
+    .board-bezel {
+      background: #181c24;
+      border: 3px solid #2d3545;
+      border-radius: 16px;
+      padding: 14px 28px 14px 18px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.7);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      position: relative;
+    }
 
-#hint {
-    font-size: 12px;
-    opacity: 0.5;
-    margin-top: 10px;
-}
+    .lcd-screen {
+      width: 320px;
+      height: 170px;
+      background: #0a0e14;
+      border: 1px solid #263244;
+      border-radius: 4px;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 8px 10px;
+      transition: box-shadow 0.18s ease;
+    }
 
-</style>
+    .lcd-screen.flash-forward {
+      box-shadow: inset 0 0 22px rgba(56, 189, 248, 0.42);
+    }
+    .lcd-screen.flash-back {
+      box-shadow: inset 0 0 24px rgba(248, 113, 113, 0.48);
+    }
+
+    .growing-area {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 0%;
+      z-index: 0;
+      background: rgba(34, 139, 134, 0.34);
+      transition: width 0.3s linear, background-color 0.4s ease;
+      pointer-events: none;
+    }
+    .growing-area.warn { background: rgba(217, 145, 38, 0.40); }
+    .growing-area.done {
+      background: rgba(190, 72, 54, 0.45);
+      animation: pulseEnd 1.4s ease-in-out infinite;
+    }
+    @keyframes pulseEnd {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    .hold-border-svg {
+      position: absolute;
+      inset: 0;
+      width: 320px;
+      height: 170px;
+      z-index: 6;
+      pointer-events: none;
+    }
+    .hold-border-rect {
+      fill: none;
+      stroke: #38bdf8;
+      stroke-width: 5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      filter: drop-shadow(0 0 5px rgba(56, 189, 248, 0.75));
+    }
+    .hold-border-rect.round-two {
+      stroke: #f87171;
+      filter: drop-shadow(0 0 6px rgba(248, 113, 113, 0.88));
+    }
+
+    .fg {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+    }
+
+    .hw-buttons {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      height: 140px;
+    }
+    .hw-btn {
+      width: 14px;
+      height: 36px;
+      background: #334155;
+      border: 1px solid #475569;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .hw-btn:active, .hw-btn.pressed {
+      background: #38bdf8;
+      transform: scale(0.92);
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 9px;
+      text-transform: uppercase;
+      letter-spacing: 0.7px;
+      color: #94a3b8;
+    }
+    .center-area {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      flex: 1;
+    }
+    .bottom-bar {
+      font-size: 9px;
+      color: #94a3b8;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .big-clock {
+      font-size: 46px;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: 1px;
+    }
+    .sub-hint {
+      font-size: 11px;
+      color: #38bdf8;
+      margin-top: 6px;
+    }
+
+    .hms-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .unit-box {
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1.5px solid #263244;
+      min-width: 64px;
+      text-align: center;
+    }
+    .unit-box.active {
+      border-color: #38bdf8;
+      background: #0f2233;
+    }
+    .unit-val {
+      font-size: 26px;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+    .unit-lbl {
+      font-size: 9px;
+      color: #94a3b8;
+    }
+    .colon {
+      font-size: 24px;
+      font-weight: 700;
+      color: #64748b;
+    }
+
+    .pct-big {
+      font-size: 44px;
+      font-weight: 800;
+      color: #38bdf8;
+      line-height: 1;
+    }
+    .pct-sub {
+      font-size: 11px;
+      color: #cbd5e1;
+      margin-top: 5px;
+    }
+
+    .main-timer-grid {
+      display: grid;
+      grid-template-columns: 56px 1fr 56px 18px;
+      align-items: center;
+      gap: 4px;
+      width: 100%;
+      flex: 1;
+    }
+    .side-time-box {
+      background: rgba(11, 15, 21, 0.82);
+      border: 1px solid #334155;
+      border-radius: 7px;
+      padding: 5px 4px;
+      text-align: center;
+    }
+    .side-lbl {
+      font-size: 8px;
+      text-transform: uppercase;
+      color: #94a3b8;
+      letter-spacing: 0.4px;
+    }
+    .side-val {
+      font-size: 14px;
+      font-weight: 800;
+      color: #f8fafc;
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mid-timer-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 3px;
+    }
+    .now-mini {
+      font-size: 10px;
+      color: #cbd5e1;
+      background: rgba(11, 15, 21, 0.78);
+      border: 1px solid #334155;
+      border-radius: 99px;
+      padding: 1px 7px;
+    }
+    .countdown-mid {
+      font-size: 32px;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.5px;
+      font-variant-numeric: tabular-nums;
+    }
+    .countdown-mid.has-hours {
+      font-size: 24px;
+    }
+    .blink-wait { animation: blinkAnim 1.1s ease-in-out infinite; }
+    @keyframes blinkAnim {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.22; }
+    }
+
+    .edge-labels {
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 0;
+    }
+    .vert-up-text {
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      font-size: 8px;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      line-height: 1;
+    }
+    .vert-pause { color: #fbbf24; }
+    .vert-start { color: #38bdf8; }
+
+    .controls-panel {
+      width: 100%;
+      max-width: 366px;
+      background: #121822;
+      border: 1px solid #263244;
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    button {
+      border: 1px solid #334155;
+      border-radius: 10px;
+      padding: 11px 8px;
+      font-size: 13px;
+      font-weight: 600;
+      background: #1e293b;
+      color: #f8fafc;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    button:active { transform: scale(0.97); }
+    button.accent { background: #0369a1; border-color: #0284c7; }
+    button.hold-btn { border-color: #38bdf8; }
+    .mini-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      color: #94a3b8;
+    }
+    .app-status {
+      font-size: 11px;
+      color: #64748b;
+      text-align: center;
+      max-width: 366px;
+    }
+  </style>
 </head>
-
 <body>
 
-<div id="loadingScreen">
-
-    <div id="stage">
-
-        <img id="icon" src="icon-192.png">
-
-        <!-- ersetzt Greeting -->
-        <div id="note">System startet…</div>
-
-        <div id="barWrapper">
-            <div id="bar"></div>
-        </div>
-
+  <div class="board-bezel">
+    <div id="lcd" class="lcd-screen"></div>
+    <div class="hw-buttons">
+      <div id="hwTop" class="hw-btn" title="Oben (+ / Pause)"></div>
+      <div id="hwBottom" class="hw-btn" title="Unten (- / Start)"></div>
     </div>
+  </div>
 
-    <div id="hint">RememberMe ist ein Projekt</br>
-    basierend auf meiner Masterarbeit</br></br>
-    "Repräsentation von Zeit für Menschen</br>mit und ohne Einschränkung"</br></br>
-    Details wie Design und Funktion sollen darum</br>nicht ohne vorherige Absprache geteilt werden.
+  <div class="controls-panel">
+    <div class="btn-grid">
+      <button id="btnUp" class="accent">Oben (+ / Pause)</button>
+      <button id="btnDown">Unten (- / Start)</button>
+      <button id="btnBothShort">Beide kurz (Einheit)</button>
+      <button id="btnBothLong" class="hold-btn">Beide HALTEN (1. &amp; 2. Runde)</button>
     </div>
+    <div class="mini-row">
+      <span id="modeInfo">320×170 · Default</span>
+      <span>Rot voll = 1 Screen zurück</span>
+    </div>
+  </div>
 
-</div>
+  <div id="pwaStatus" class="app-status"></div>
 
-<script>
+  <script>
+    (function setupStandalonePwa() {
+      const pwaStatusEl = document.getElementById("pwaStatus");
+      const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
 
-const DURATION = 15000;
-const start = Date.now();
+      if (isStandalone) {
+        pwaStatusEl.textContent = "Läuft im Standalone-Modus (ohne Browser-Leiste)";
+      } else if (window.location.protocol === "file:") {
+        pwaStatusEl.textContent = "Lokale Datei: läuft im Browser · Für Standalone über GitHub Pages öffnen";
+      } else {
+        pwaStatusEl.textContent = "Über Browser-Menü zum Home-Bildschirm / als App hinzufügen";
+      }
 
-/* ================= NOTIZEN ================= */
-const notes = [
-    "Meeting verschoben auf später. Sehr später.",
-    "Kaffee ist bereit. Priorität 1.",
-    "Deadline erinnert sich selbst nicht mehr.",
-    "Heute schon 3 Tabs geöffnet, ohne Grund.",
-    "Notiz: später erledigen (klassisch).",
-    "Kalender sagt nein, du sagst vielleicht.",
-    "Produktivität wurde kurz gesucht, nicht gefunden.",
-    "Pause geplant. Nie gestartet.",
-    "Taskliste wächst schneller als sie schrumpft.",
-    "Alles unter Kontrolle… theoretisch."
-];
+      try {
+        const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="36" fill="#090c10"/><rect x="16" y="16" width="160" height="160" rx="24" fill="none" stroke="#38bdf8" stroke-width="8"/><text x="96" y="112" text-anchor="middle" fill="#f8fafc" font-family="sans-serif" font-size="54" font-weight="800">T3</text></svg>`;
+        const iconUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(iconSvg);
+        const manifest = {
+          name: "Schulhelfer-Timer",
+          short_name: "Timer",
+          display: "standalone",
+          background_color: "#090c10",
+          theme_color: "#090c10",
+          start_url: "./",
+          icons: [{ src: iconUrl, sizes: "192x192", type: "image/svg+xml", purpose: "any" }]
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
+        const manifestUrl = URL.createObjectURL(manifestBlob);
+        const linkEl = document.createElement("link");
+        linkEl.rel = "manifest";
+        linkEl.href = manifestUrl;
+        document.head.appendChild(linkEl);
+      } catch (_) {}
 
-/* ================= NOTE DISPLAY ================= */
-function showNote(text) {
-    const el = document.createElement("div");
-    el.className = "popNote";
-    el.innerText = text;
+      if ("serviceWorker" in navigator && (window.location.protocol === "https:" || window.location.hostname === "localhost")) {
+        const swCode = `
+          const CACHE_NAME = "schulhelfer-timer-v1";
+          self.addEventListener("install", (event) => {
+            event.waitUntil(
+              caches.open(CACHE_NAME).then((cache) => cache.addAll(["./"]).catch(() => {}))
+            );
+            self.skipWaiting();
+          });
+          self.addEventListener("fetch", (event) => {
+            if (event.request.method !== "GET") return;
+            event.respondWith(
+              caches.match(event.request).then((cached) => cached || fetch(event.request).then((res) => {
+                const copy = res.clone();
+                caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy)).catch(() => {});
+                return res;
+              }).catch(() => cached))
+            );
+          });
+        `;
+        const swBlob = new Blob([swCode], { type: "application/javascript" });
+        const swUrl = URL.createObjectURL(swBlob);
+        navigator.serviceWorker.register(swUrl).catch(() => {});
+      }
+    })();
 
-    document.getElementById("loadingScreen").appendChild(el);
+    const lcdEl = document.getElementById("lcd");
+    const modeInfoEl = document.getElementById("modeInfo");
+    const hwTopEl = document.getElementById("hwTop");
+    const hwBottomEl = document.getElementById("hwBottom");
 
-    setTimeout(() => el.remove(), 4500);
-}
+    let currentScreen = 0;
+    let hours = 0;
+    let minutes = 45;
+    let seconds = 0;
+    const units = ["h", "m", "s"];
+    let activeUnitIdx = 1;
+    let extraPercent = 20;
 
-/* ================= LOOP ================= */
-function loop() {
+    let totalSecondsPlanned = 45 * 60;
+    let remainingMs = 45 * 60 * 1000;
+    let hasStartedOnce = false;
+    let isRunning = false;
+    let startTimestamp = null;
+    let dueTimestamp = null;
 
-    const elapsed = Date.now() - start;
-    const percent = Math.min((elapsed / DURATION) * 100, 100);
+    const RECT_PERIMETER = 2 * (314 + 164);
+    const ROUND1_MS = 800;
+    const ROUND2_MS = 1300;
 
-    document.getElementById("bar").style.width = percent + "%";
+    let holdStartTime = null;
+    let holdRafId = null;
+    let actionCommitted = false;
 
-    // static system text
-    document.getElementById("note").innerText = "Zeit ist relativ…";
+    let repeatTimeout = null;
+    let repeatInterval = null;
 
-    if (percent >= 100) {
-        setTimeout(() => {
-            window.location.href = "rememberme.html";
-        }, 400);
+    function formatNowClock(d = new Date()) {
+      return d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     }
-}
 
-/* ================= RANDOM NOTES ================= */
-let lastNoteTime = 0;
-const MIN_GAP = 5000; // 5 Sekunden
+    function formatShortClock(ts) {
+      if (!ts) return "--:--";
+      const d = new Date(ts);
+      return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    }
 
-setInterval(() => {
+    function formatHMS(ms) {
+      const safe = Math.max(0, ms);
+      const totalSec = Math.ceil(safe / 1000);
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      if (h > 0) {
+        return {
+          text: `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`,
+          hasHours: true
+        };
+      }
+      return {
+        text: `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`,
+        hasHours: false
+      };
+    }
 
-    const elapsed = Date.now() - start;
-    if (elapsed > DURATION) return;
+    function calcBaseSeconds() {
+      return Math.max(1, hours * 3600 + minutes * 60 + seconds);
+    }
 
-    const now = Date.now();
+    function calcFinalDurationSeconds() {
+      return Math.round(calcBaseSeconds() * (1 + extraPercent / 100));
+    }
 
-    if (now - lastNoteTime < MIN_GAP) return;
+    function flashScreen(type) {
+      const cls = type === "back" ? "flash-back" : "flash-forward";
+      lcdEl.classList.add(cls);
+      setTimeout(() => lcdEl.classList.remove(cls), 260);
+    }
 
-    lastNoteTime = now;
+    function enterScreen3() {
+      currentScreen = 3;
+      totalSecondsPlanned = calcFinalDurationSeconds();
+      remainingMs = totalSecondsPlanned * 1000;
+      hasStartedOnce = false;
+      isRunning = false;
+      startTimestamp = null;
+      dueTimestamp = Date.now() + remainingMs;
+      renderScreen();
+    }
 
-    const random = notes[Math.floor(Math.random() * notes.length)];
-    showNote(random);
+    function adjustUnit(delta) {
+      const u = units[activeUnitIdx];
+      if (u === "h") hours = Math.max(0, Math.min(23, hours + delta));
+      else if (u === "m") minutes = Math.max(0, Math.min(59, minutes + delta));
+      else seconds = Math.max(0, Math.min(59, seconds + delta * 5));
 
-}, 500);
+      if (hours === 0 && minutes === 0 && seconds === 0) minutes = 1;
+      renderScreen();
+    }
 
-setInterval(loop, 100);
+    function startTimerOnScreen3() {
+      if (remainingMs <= 0) remainingMs = totalSecondsPlanned * 1000;
+      if (!hasStartedOnce) {
+        startTimestamp = Date.now();
+        hasStartedOnce = true;
+      }
+      isRunning = true;
+      dueTimestamp = Date.now() + remainingMs;
+      renderScreen();
+    }
 
-</script>
+    function pauseTimerOnScreen3() {
+      if (isRunning) {
+        isRunning = false;
+        renderScreen();
+      }
+    }
 
+    function pressUp() {
+      if (currentScreen === 1) adjustUnit(1);
+      else if (currentScreen === 2) {
+        extraPercent = Math.min(200, extraPercent + 5);
+        renderScreen();
+      } else if (currentScreen === 3) {
+        pauseTimerOnScreen3();
+      }
+    }
+
+    function pressDown() {
+      if (currentScreen === 1) adjustUnit(-1);
+      else if (currentScreen === 2) {
+        extraPercent = Math.max(0, extraPercent - 5);
+        renderScreen();
+      } else if (currentScreen === 3) {
+        startTimerOnScreen3();
+      }
+    }
+
+    function pressBothShort() {
+      if (currentScreen === 1) {
+        activeUnitIdx = (activeUnitIdx + 1) % units.length;
+        renderScreen();
+      }
+    }
+
+    function goForwardOneScreen() {
+      if (actionCommitted) return;
+      actionCommitted = true;
+      flashScreen("forward");
+      if (currentScreen === 0) currentScreen = 1;
+      else if (currentScreen === 1) currentScreen = 2;
+      else if (currentScreen === 2) {
+        enterScreen3();
+        return;
+      }
+      renderScreen();
+    }
+
+    function goBackOneScreen() {
+      if (actionCommitted) return;
+      actionCommitted = true;
+      flashScreen("back");
+      if (currentScreen === 3) {
+        isRunning = false;
+        currentScreen = 2;
+      } else if (currentScreen === 2) {
+        currentScreen = 1;
+      } else if (currentScreen === 1) {
+        currentScreen = 0;
+      }
+      renderScreen();
+    }
+
+    function renderBorderState(isRound2, progress01) {
+      const rect = document.getElementById("holdRect");
+      if (!rect) return;
+      rect.classList.toggle("round-two", isRound2);
+      const clamped = Math.max(0, Math.min(1, progress01));
+      const dashOffset = RECT_PERIMETER * (1 - clamped);
+      rect.style.strokeDashoffset = dashOffset.toFixed(1);
+    }
+
+    function startHold(e) {
+      if (e) e.preventDefault();
+      if (holdStartTime !== null) return;
+      holdStartTime = performance.now();
+      actionCommitted = false;
+      hwTopEl.classList.add("pressed");
+      hwBottomEl.classList.add("pressed");
+
+      const canGoForward = currentScreen < 3;
+      const canGoBack = currentScreen > 0;
+
+      function step(now) {
+        if (holdStartTime === null || actionCommitted) return;
+        const elapsed = now - holdStartTime;
+
+        if (canGoForward && elapsed <= ROUND1_MS) {
+          renderBorderState(false, elapsed / ROUND1_MS);
+          holdRafId = requestAnimationFrame(step);
+          return;
+        }
+
+        const round2Start = canGoForward ? ROUND1_MS : 0;
+
+        if (!canGoBack) {
+          goForwardOneScreen();
+          cleanupHoldVisuals();
+          return;
+        }
+
+        const elapsedR2 = elapsed - round2Start;
+        const p2 = Math.min(1, elapsedR2 / ROUND2_MS);
+        renderBorderState(true, p2);
+
+        if (p2 >= 1) {
+          goBackOneScreen();
+          cleanupHoldVisuals();
+          return;
+        }
+
+        holdRafId = requestAnimationFrame(step);
+      }
+
+      holdRafId = requestAnimationFrame(step);
+    }
+
+    function cleanupHoldVisuals() {
+      holdStartTime = null;
+      if (holdRafId) cancelAnimationFrame(holdRafId);
+      holdRafId = null;
+      hwTopEl.classList.remove("pressed");
+      hwBottomEl.classList.remove("pressed");
+      renderBorderState(false, 0);
+    }
+
+    function stopHold() {
+      if (holdStartTime !== null && !actionCommitted) {
+        const heldMs = performance.now() - holdStartTime;
+        if (currentScreen < 3 && heldMs >= ROUND1_MS) {
+          goForwardOneScreen();
+        }
+      }
+      cleanupHoldVisuals();
+    }
+
+    function bindHoldRepeat(el, actionFn, hwEl) {
+      const start = (e) => {
+        if (e) e.preventDefault();
+        if (hwEl) hwEl.classList.add("pressed");
+        actionFn();
+        if (currentScreen === 1 || currentScreen === 2) {
+          repeatTimeout = setTimeout(() => {
+            repeatInterval = setInterval(actionFn, 110);
+          }, 380);
+        }
+      };
+      const stop = () => {
+        if (hwEl) hwEl.classList.remove("pressed");
+        clearTimeout(repeatTimeout);
+        clearInterval(repeatInterval);
+      };
+      el.addEventListener("pointerdown", start);
+      el.addEventListener("pointerup", stop);
+      el.addEventListener("pointerleave", stop);
+      el.addEventListener("pointercancel", stop);
+    }
+
+    function buildHoldOverlay() {
+      return `
+        <svg class="hold-border-svg" viewBox="0 0 320 170" aria-hidden="true">
+          <rect
+            id="holdRect"
+            class="hold-border-rect"
+            x="3"
+            y="3"
+            width="314"
+            height="164"
+            rx="4"
+            ry="4"
+            stroke-dasharray="${RECT_PERIMETER}"
+            stroke-dashoffset="${RECT_PERIMETER}"
+          />
+        </svg>
+      `;
+    }
+
+    function renderScreen() {
+      const nowStr = formatNowClock();
+      const overlayHtml = buildHoldOverlay();
+
+      if (currentScreen === 0) {
+        modeInfoEl.textContent = "320×170 · Default";
+        lcdEl.innerHTML = `
+          <div class="fg top-bar"><span>T-Display-S3</span><span>Bereit</span></div>
+          <div class="fg center-area">
+            <div class="big-clock">${nowStr.slice(0, 5)}</div>
+            <div class="sub-hint">Beide Knöpfe HALTEN</div>
+          </div>
+          <div class="fg bottom-bar">Cyan-Runde → Dauer einstellen</div>
+          ${overlayHtml}
+        `;
+        return;
+      }
+
+      if (currentScreen === 1) {
+        modeInfoEl.textContent = `320×170 · Dauer (${units[activeUnitIdx].toUpperCase()})`;
+        lcdEl.innerHTML = `
+          <div class="fg top-bar"><span>1/3 · Dauer</span><span>+/-</span></div>
+          <div class="fg center-area">
+            <div class="hms-row">
+              <div class="unit-box ${activeUnitIdx === 0 ? "active" : ""}">
+                <div class="unit-val">${String(hours).padStart(2, "0")}</div>
+                <div class="unit-lbl">STD</div>
+              </div>
+              <div class="colon">:</div>
+              <div class="unit-box ${activeUnitIdx === 1 ? "active" : ""}">
+                <div class="unit-val">${String(minutes).padStart(2, "0")}</div>
+                <div class="unit-lbl">MIN</div>
+              </div>
+              <div class="colon">:</div>
+              <div class="unit-box ${activeUnitIdx === 2 ? "active" : ""}">
+                <div class="unit-val">${String(seconds).padStart(2, "0")}</div>
+                <div class="unit-lbl">SEK</div>
+              </div>
+            </div>
+          </div>
+          <div class="fg bottom-bar">Kurz: Einheit · Cyan: Weiter · Rot: Default</div>
+          ${overlayHtml}
+        `;
+        return;
+      }
+
+      if (currentScreen === 2) {
+        const baseSec = calcBaseSeconds();
+        const totalSec = calcFinalDurationSeconds();
+        const bonusSec = Math.max(0, totalSec - baseSec);
+        const totalFmt = formatHMS(totalSec * 1000).text;
+        const bonusMin = Math.round(bonusSec / 60);
+        const bonusLabel = bonusSec >= 60 ? `+${bonusMin} Min` : `+${bonusSec} Sek`;
+
+        modeInfoEl.textContent = `320×170 · Verlängerung (+${extraPercent}%)`;
+        lcdEl.innerHTML = `
+          <div class="fg top-bar"><span>2/3 · Verlängerung</span><span>${bonusLabel}</span></div>
+          <div class="fg center-area">
+            <div class="pct-big">+${extraPercent} %</div>
+            <div class="pct-sub">Gesamt: ${totalFmt} (${bonusLabel})</div>
+          </div>
+          <div class="fg bottom-bar">Cyan: Timer · Rot: Dauer</div>
+          ${overlayHtml}
+        `;
+        return;
+      }
+
+      const totalMs = Math.max(1000, totalSecondsPlanned * 1000);
+      const elapsedMs = Math.max(0, totalMs - remainingMs);
+      const ratio = Math.min(1, elapsedMs / totalMs);
+      const widthPct = (ratio * 100).toFixed(1);
+
+      let areaClass = "";
+      if (hasStartedOnce && remainingMs <= 0) areaClass = "done";
+      else if (hasStartedOnce && ratio >= 0.8) areaClass = "warn";
+
+      const blinkClass = !hasStartedOnce || !isRunning ? "blink-wait" : "";
+      const timeObj = formatHMS(remainingMs);
+      const startDisplay = hasStartedOnce && startTimestamp ? formatShortClock(startTimestamp) : "--:--";
+      const statusBar = !hasStartedOnce
+        ? "Unten START · Rot: Verlängerung"
+        : isRunning
+          ? `Läuft (${Math.round(ratio * 100)} %) · Oben PAUSE`
+          : remainingMs <= 0
+            ? "Zeit um · Rot: Verlängerung"
+            : "Pause · Ende wandert mit";
+
+      modeInfoEl.textContent = isRunning ? "320×170 · Läuft" : "320×170 · Blinkt (Wartet/Pause)";
+      lcdEl.innerHTML = `
+        <div class="growing-area ${areaClass}" style="width: ${widthPct}%;"></div>
+        <div class="fg top-bar"><span>Timer (+${extraPercent}%)</span><span>${Math.round(ratio * 100)}%</span></div>
+        <div class="fg main-timer-grid">
+          <div class="side-time-box">
+            <div class="side-lbl">Start</div>
+            <div class="side-val">${startDisplay}</div>
+          </div>
+          <div class="mid-timer-col">
+            <div class="now-mini">${nowStr.slice(0, 5)}</div>
+            <div class="countdown-mid ${timeObj.hasHours ? "has-hours" : ""} ${blinkClass}">${timeObj.text}</div>
+          </div>
+          <div class="side-time-box">
+            <div class="side-lbl">Ende</div>
+            <div class="side-val">${formatShortClock(dueTimestamp)}</div>
+          </div>
+          <div class="edge-labels">
+            <span class="vert-up-text vert-pause">PAUSE</span>
+            <span class="vert-up-text vert-start">START</span>
+          </div>
+        </div>
+        <div class="fg bottom-bar">${statusBar}</div>
+        ${overlayHtml}
+      `;
+    }
+
+    bindHoldRepeat(document.getElementById("btnUp"), pressUp, hwTopEl);
+    bindHoldRepeat(document.getElementById("btnDown"), pressDown, hwBottomEl);
+    bindHoldRepeat(hwTopEl, pressUp, hwTopEl);
+    bindHoldRepeat(hwBottomEl, pressDown, hwBottomEl);
+
+    document.getElementById("btnBothShort").addEventListener("click", pressBothShort);
+
+    const btnBothLong = document.getElementById("btnBothLong");
+    btnBothLong.addEventListener("pointerdown", startHold);
+    btnBothLong.addEventListener("pointerup", stopHold);
+    btnBothLong.addEventListener("pointerleave", stopHold);
+    btnBothLong.addEventListener("pointercancel", stopHold);
+
+    setInterval(() => {
+      if (holdStartTime !== null) return;
+      if (currentScreen === 3) {
+        if (isRunning) {
+          remainingMs -= 1000;
+          if (remainingMs <= 0) {
+            remainingMs = 0;
+            isRunning = false;
+          }
+        } else if (hasStartedOnce && remainingMs > 0) {
+          dueTimestamp += 1000;
+        }
+      }
+      renderScreen();
+    }, 1000);
+
+    renderScreen();
+  </script>
 </body>
 </html>
