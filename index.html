@@ -45,17 +45,16 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding: 6px 10px;
+    gap: 8px;
+    padding: 8px 12px;
     background: var(--panel);
     border-bottom: 1px solid rgba(255,255,255,0.08);
     z-index: 5;
   }
 
   .screen-pill {
-    font-size: 12px;
-    font-weight: 700;
+    font-size: 13px;
+    font-weight: 600;
     color: var(--accent);
   }
 
@@ -63,17 +62,11 @@
     background: rgba(255,255,255,0.08);
     color: var(--ink);
     border: 1px solid rgba(255,255,255,0.14);
-    border-radius: 7px;
-    padding: 5px 9px;
+    border-radius: 8px;
+    padding: 6px 10px;
     font-size: 12px;
     font-weight: 600;
     cursor: pointer;
-  }
-
-  .btn-top.active-unit {
-    background: rgba(56, 189, 248, 0.22);
-    border-color: var(--accent);
-    color: #fff;
   }
 
   .stage {
@@ -113,7 +106,7 @@
     justify-content: center;
     border-left: 1px dashed rgba(255,255,255,0.18);
     background: rgba(255,255,255,0.015);
-    transition: background 0.1s ease;
+    transition: background 0.12s ease;
     cursor: pointer;
   }
 
@@ -122,16 +115,34 @@
   }
 
   .touch-zone.active {
-    background: rgba(239, 68, 68, 0.22);
+    background: rgba(56, 189, 248, 0.18);
   }
 
   .zone-hint {
     font-size: 11px;
-    color: rgba(255,255,255,0.48);
+    color: rgba(255,255,255,0.42);
     text-align: center;
     padding: 6px;
     line-height: 1.35;
     pointer-events: none;
+  }
+
+  .hold-ring {
+    position: absolute;
+    right: 16px;
+    bottom: 16px;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    border: 3px solid rgba(255,255,255,0.2);
+    border-top-color: var(--accent);
+    display: none;
+    z-index: 6;
+    pointer-events: none;
+  }
+
+  .hold-ring.visible {
+    display: block;
   }
 </style>
 </head>
@@ -139,10 +150,7 @@
 <div class="app">
   <div class="topbar">
     <span class="screen-pill" id="screenLabel">Screen 1/4 · Dauer</span>
-    <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
-      <button class="btn-top active-unit" id="unitH">Std</button>
-      <button class="btn-top" id="unitM">Min</button>
-      <button class="btn-top" id="unitS">Sek</button>
+    <div style="display:flex;gap:6px;">
       <button class="btn-top" id="btnPrev">← Zurück</button>
       <button class="btn-top" id="btnNext">Vor →</button>
       <button class="btn-top" id="btnFullscreen">Vollbild</button>
@@ -154,65 +162,48 @@
 
     <div class="right-zones">
       <div class="touch-zone" id="zoneTopRight" aria-label="Oben rechts">
-        <span class="zone-hint">OBEN RECHTS<br/>+ Einheit / Start-Pause</span>
+        <span class="zone-hint">OBEN RECHTS<br/>+ Wert / Start-Pause</span>
       </div>
       <div class="touch-zone" id="zoneBottomRight" aria-label="Unten rechts">
-        <span class="zone-hint">UNTEN RECHTS<br/>Kurz: - Einheit / Vor<br/>Hold (2 Runden): Zurück</span>
+        <span class="zone-hint">UNTEN RECHTS<br/>Kurz: - / Vor<br/>Hold (2 Runden): Zurück</span>
       </div>
     </div>
+
+    <div class="hold-ring" id="holdRing"></div>
   </div>
 </div>
 
 <script>
 const canvas = document.getElementById("lcd");
 const ctx = canvas.getContext("2d");
-
 const screenLabel = document.getElementById("screenLabel");
-const unitH = document.getElementById("unitH");
-const unitM = document.getElementById("unitM");
-const unitS = document.getElementById("unitS");
 const btnPrev = document.getElementById("btnPrev");
 const btnNext = document.getElementById("btnNext");
 const btnFullscreen = document.getElementById("btnFullscreen");
 const zoneTopRight = document.getElementById("zoneTopRight");
 const zoneBottomRight = document.getElementById("zoneBottomRight");
+const holdRing = document.getElementById("holdRing");
 
-// Einheiten-Auswahl für Verstellung: 'h' (Stunden), 'm' (Minuten), 's' (Sekunden)
-let editUnit = "m";
-
-// Zustand (Standard: 0h 25m 00s)
-let screen = 0; // 0: Dauer (H/M/S), 1: Abgabezeit, 2: Übersicht, 3: Hauptscreen
-let configuredSec = 25 * 60;
+let screen = 0; // 0: Dauer, 1: Abgabe/Ende, 2: Übersicht, 3: Hauptscreen
+let durationMin = 25;
 let running = false;
-let remainingSec = configuredSec;
+let remainingSec = durationMin * 60;
 let startTimeMs = null;
 let endTimeMs = null;
 let blinkPhase = 0;
-let borderDashOffset = 0;
 
 // 2-Runden-Hold Zustand
 let holdStartMs = null;
+let holdRound = 0;
 let holdActive = false;
 let holdTriggered = false;
-let holdCurrentRound = 0;
 
-const screenNames = [
-  "Screen 1/4 · Dauer (H/M/S)",
+const names = [
+  "Screen 1/4 · Dauer",
   "Screen 2/4 · Abgabezeit",
   "Screen 3/4 · Übersicht",
   "Screen 4/4 · Hauptscreen"
 ];
-
-function setEditUnit(u) {
-  editUnit = u;
-  unitH.classList.toggle("active-unit", u === "h");
-  unitM.classList.toggle("active-unit", u === "m");
-  unitS.classList.toggle("active-unit", u === "s");
-}
-
-unitH.addEventListener("click", () => setEditUnit("h"));
-unitM.addEventListener("click", () => setEditUnit("m"));
-unitS.addEventListener("click", () => setEditUnit("s"));
 
 function resizeCanvas() {
   const dpr = window.devicePixelRatio || 1;
@@ -226,7 +217,7 @@ window.addEventListener("resize", resizeCanvas);
 resizeCanvas();
 
 function updateScreenLabel() {
-  screenLabel.textContent = screenNames[screen];
+  screenLabel.textContent = names[screen];
 }
 
 function stepScreen(delta) {
@@ -238,64 +229,32 @@ function formatClock(ms) {
   const d = new Date(ms);
   const hh = String(d.getHours()).padStart(2, "0");
   const mm = String(d.getMinutes()).padStart(2, "0");
-  const ss = String(d.getSeconds()).padStart(2, "0");
-  return `${hh}:${mm}:${ss}`;
-}
-
-function formatClockShort(ms) {
-  const d = new Date(ms);
-  const hh = String(d.getHours()).padStart(2, "0");
-  const mm = String(d.getMinutes()).padStart(2, "0");
   return `${hh}:${mm}`;
 }
 
-function formatHMS(totalSeconds) {
-  const s = Math.max(0, Math.floor(totalSeconds));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const sec = s % 60;
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
-}
-
-function getStepSeconds() {
-  if (editUnit === "h") return 3600;
-  if (editUnit === "s") return 1;
-  return 60;
-}
-
-function adjustTime(sign) {
-  const deltaSec = sign * getStepSeconds();
-  configuredSec = Math.max(1, Math.min(23 * 3600 + 59 * 60 + 59, configuredSec + deltaSec));
-  if (!running) {
-    remainingSec = configuredSec;
-  } else if (endTimeMs) {
-    endTimeMs += deltaSec * 1000;
-    remainingSec = Math.max(0, (endTimeMs - Date.now()) / 1000);
-  }
+function formatCountdown(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
 }
 
 function toggleRun() {
-  const now = Date.now();
   if (!running) {
     running = true;
-    if (!startTimeMs || remainingSec <= 0) {
-      startTimeMs = now;
-      if (remainingSec <= 0) remainingSec = configuredSec;
-    }
-    endTimeMs = now + remainingSec * 1000;
+    startTimeMs = Date.now();
+    endTimeMs = startTimeMs + remainingSec * 1000;
   } else {
     running = false;
-    if (endTimeMs) {
-      remainingSec = Math.max(0, (endTimeMs - now) / 1000);
-    }
   }
 }
 
-// Oben rechts: + in aktiver Einheit (H/M/S) oder Start/Pause auf Hauptscreen
+// Oben rechts: Wert erhöhen oder Start/Pause
 function onTopRightPress() {
   zoneTopRight.classList.add("active");
   if (screen === 0 || screen === 1) {
-    adjustTime(+1);
+    durationMin = Math.min(180, durationMin + 5);
+    if (!running) remainingSec = durationMin * 60;
   } else {
     toggleRun();
   }
@@ -305,13 +264,14 @@ function onTopRightRelease() {
   zoneTopRight.classList.remove("active");
 }
 
-// Unten rechts: Kurz = - in aktiver Einheit (H/M/S) / Screen Vor; Hold (2 Runden) = Screen Zurück
+// Unten rechts: Kurz = Wert senken / Screen Vor, 2-Runden-Hold = Screen Zurück
 function onBottomRightPress() {
   zoneBottomRight.classList.add("active");
   holdStartMs = Date.now();
+  holdRound = 0;
   holdActive = true;
   holdTriggered = false;
-  holdCurrentRound = 1;
+  holdRing.classList.add("visible");
 }
 
 function onBottomRightRelease() {
@@ -320,7 +280,8 @@ function onBottomRightRelease() {
     const heldMs = Date.now() - holdStartMs;
     if (heldMs < 450) {
       if (screen === 0 || screen === 1) {
-        adjustTime(-1);
+        durationMin = Math.max(5, durationMin - 5);
+        if (!running) remainingSec = durationMin * 60;
       } else {
         stepScreen(1);
       }
@@ -328,8 +289,10 @@ function onBottomRightRelease() {
   }
   holdActive = false;
   holdStartMs = null;
+  holdRound = 0;
   holdTriggered = false;
-  holdCurrentRound = 0;
+  holdRing.classList.remove("visible");
+  holdRing.style.transform = "rotate(0deg)";
 }
 
 function bindZone(el, onDown, onUp) {
@@ -372,25 +335,18 @@ function tick() {
     }
   }
 
-  // 2-Runden-Hold auswerten (Runde 1: ~1.3s, Runde 2: ab ~1.3s bis ~2.6s -> wechselt zurück & färbt rot)
-  const roundMs = 1300;
   if (holdActive && holdStartMs) {
     const elapsed = now - holdStartMs;
-    holdCurrentRound = Math.floor(elapsed / roundMs) + 1;
-    if (holdCurrentRound >= 2 && !holdTriggered) {
+    const roundDuration = 1400;
+    const deg = ((elapsed % roundDuration) / roundDuration) * 360;
+    holdRing.style.transform = `rotate(${deg}deg)`;
+    const currentRound = Math.floor(elapsed / roundDuration) + 1;
+    if (currentRound >= 2 && !holdTriggered) {
+      holdRound = currentRound;
       holdTriggered = true;
       stepScreen(-1);
     }
   }
-
-  // Umlaufende Rahmen-Animation (läuft kontinuierlich, schneller bei Hold oder Endphase)
-  const isEndingSoon = running && remainingSec > 0 && remainingSec <= 60;
-  const isFinishedAlarm = !running && remainingSec <= 0 && startTimeMs !== null;
-  const isRedHold = holdActive && holdCurrentRound >= 2;
-  const turnRed = isRedHold || isEndingSoon || isFinishedAlarm;
-
-  const dashSpeed = holdActive ? 4.2 : (turnRed ? 2.8 : 1.3);
-  borderDashOffset = (borderDashOffset - dashSpeed) % 1000;
 
   const w = canvas.getBoundingClientRect().width;
   const h = canvas.getBoundingClientRect().height;
@@ -401,84 +357,64 @@ function tick() {
   ctx.fillStyle = "#0b0d10";
   ctx.fillRect(0, 0, w, h);
 
-  const totalSec = Math.max(1, configuredSec);
+  const totalSec = Math.max(1, durationMin * 60);
   const progress = Math.min(1, Math.max(0, 1 - remainingSec / totalSec));
 
   // Wachsende Fortschrittsfläche
   const fillW = drawW * progress;
-  const blinkAlpha = turnRed ? 0.22 + 0.22 * Math.sin(blinkPhase * 2.5) : 0.18;
-  ctx.fillStyle = turnRed
+  const isEndingSoon = running && remainingSec > 0 && remainingSec <= 60;
+  const blinkAlpha = isEndingSoon ? 0.25 + 0.25 * Math.sin(blinkPhase * 2) : 0.22;
+  ctx.fillStyle = isEndingSoon
     ? `rgba(239, 68, 68, ${blinkAlpha})`
-    : "rgba(56, 189, 248, 0.18)";
+    : "rgba(56, 189, 248, 0.20)";
   ctx.fillRect(0, 0, fillW, h);
 
-  // Umlaufender animierter Rahmen (mit Rot-Färbung)
-  ctx.save();
-  ctx.lineWidth = holdActive || turnRed ? 6 : 3.5;
-  ctx.setLineDash([22, 12]);
-  ctx.lineDashOffset = borderDashOffset;
-
-  if (turnRed) {
-    const pulseRed = Math.sin(blinkPhase * 3) > -0.3 ? "#ef4444" : "#dc2626";
-    ctx.strokeStyle = pulseRed;
-  } else if (holdActive) {
-    ctx.strokeStyle = "#f59e0b";
-  } else if (running) {
-    ctx.strokeStyle = "#38bdf8";
+  // Umlaufender Rahmen (immer sichtbar, beim Halten farblich hervorgehoben)
+  ctx.lineWidth = holdActive ? 6 : 3;
+  if (holdActive) {
+    ctx.strokeStyle = holdTriggered ? "#22c55e" : (holdRound >= 1 || (Date.now() - holdStartMs) > 1400 ? "#38bdf8" : "#f59e0b");
   } else {
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.35)";
+    ctx.strokeStyle = running ? "rgba(56, 189, 248, 0.55)" : "rgba(255, 255, 255, 0.24)";
   }
+  ctx.strokeRect(3, 3, drawW - 6, h - 6);
 
-  ctx.strokeRect(4, 4, Math.max(10, drawW - 8), Math.max(10, h - 8));
-  ctx.restore();
-
-  // Mitwandernde Abgabezeit
   const projectedEndMs = running && endTimeMs ? endTimeMs : now + remainingSec * 1000;
-  const startClock = startTimeMs ? formatClockShort(startTimeMs) : formatClockShort(now);
-  const endClock = formatClock(projectedEndMs);
+  const startLabel = startTimeMs ? formatClock(startTimeMs) : formatClock(now);
+  const endLabel = formatClock(projectedEndMs);
 
   ctx.textBaseline = "middle";
 
   if (screen === 3) {
-    // Hauptscreen: Start links, Timer Mitte, Ende rechts + PAUSE/START rechts
-    ctx.font = "600 17px system-ui, sans-serif";
+    ctx.font = "600 18px system-ui, sans-serif";
     ctx.textAlign = "left";
     ctx.fillStyle = "#98a2b3";
-    ctx.fillText(`Start ${startClock}`, 20, h * 0.22);
+    ctx.fillText(`Start ${startLabel}`, 20, h * 0.25);
 
     ctx.textAlign = "right";
-    ctx.fillStyle = turnRed ? "#ef4444" : "#f59e0b";
-    ctx.fillText(`Abgabe ${endClock}`, drawW - 20, h * 0.22);
+    ctx.fillStyle = "#f59e0b";
+    ctx.fillText(`Abgabe ${endLabel}`, drawW - 20, h * 0.25);
 
     ctx.textAlign = "center";
-    ctx.font = "800 clamp(36px, 8.5vw, 76px) system-ui, sans-serif";
-    ctx.fillStyle = turnRed && Math.sin(blinkPhase * 3.5) > 0 ? "#ef4444" : "#f3f6fa";
-    ctx.fillText(formatHMS(remainingSec), drawW * 0.5, h * 0.55);
+    ctx.font = "800 clamp(42px, 10vw, 84px) system-ui, sans-serif";
+    ctx.fillStyle = isEndingSoon && Math.sin(blinkPhase * 3) > 0 ? "#ef4444" : "#f3f6fa";
+    ctx.fillText(formatCountdown(remainingSec), drawW * 0.5, h * 0.56);
 
     ctx.font = "700 15px system-ui, sans-serif";
     ctx.fillStyle = running ? "#22c55e" : "#38bdf8";
-    ctx.fillText(
-      running ? "LÄUFT · Oben rechts = PAUSE" : "BEREIT · Oben rechts = START",
-      drawW * 0.5,
-      h * 0.84
-    );
+    ctx.fillText(running ? "LÄUFT · Oben rechts = PAUSE" : "BEREIT · Oben rechts = START", drawW * 0.5, h * 0.84);
   } else {
     ctx.textAlign = "center";
-    ctx.font = "700 18px system-ui, sans-serif";
+    ctx.font = "700 22px system-ui, sans-serif";
     ctx.fillStyle = "#38bdf8";
-    ctx.fillText(
-      `Einheit: ${editUnit === "h" ? "STUNDEN (Std)" : editUnit === "s" ? "SEKUNDEN (Sek)" : "MINUTEN (Min)"}`,
-      drawW * 0.5,
-      h * 0.25
-    );
+    ctx.fillText(`Dauer: ${durationMin} Min`, drawW * 0.5, h * 0.34);
 
-    ctx.font = "800 clamp(34px, 8vw, 72px) system-ui, sans-serif";
-    ctx.fillStyle = turnRed ? "#ef4444" : "#f3f6fa";
-    ctx.fillText(formatHMS(configuredSec), drawW * 0.5, h * 0.54);
+    ctx.font = "800 clamp(36px, 8vw, 68px) system-ui, sans-serif";
+    ctx.fillStyle = "#f3f6fa";
+    ctx.fillText(formatCountdown(remainingSec), drawW * 0.5, h * 0.58);
 
-    ctx.font = "600 15px system-ui, sans-serif";
+    ctx.font = "600 16px system-ui, sans-serif";
     ctx.fillStyle = "#98a2b3";
-    ctx.fillText(`Abgabezeit (wandert mit): ${endClock}`, drawW * 0.5, h * 0.80);
+    ctx.fillText(`Geplante Abgabe: ${endLabel}`, drawW * 0.5, h * 0.80);
   }
 
   requestAnimationFrame(tick);
