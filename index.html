@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Timer – 2-Runden Hold (Fullscreen)</title>
+  <title>Timer – Version 0.5 (Fullscreen)</title>
   <style>
     * {
       box-sizing: border-box;
@@ -65,7 +65,7 @@
       animation: pulseEnd 1.4s ease-in-out infinite;
     }
 
-    /* Sanfter Licht-Impuls über den wachsenden Balken (nur aktiv, wenn Timer läuft) */
+    /* Sanfter, durchgängiger Licht-Impuls über den wachsenden Balken */
     .growing-area::after {
       content: "";
       position: absolute;
@@ -236,6 +236,12 @@
       margin-top: 10px;
       text-align: center;
     }
+    .version-badge {
+      font-size: clamp(11px, 1.9vw, 14px);
+      color: #64748b;
+      margin-top: 6px;
+      letter-spacing: 0.5px;
+    }
 
     .hms-row {
       display: flex;
@@ -403,6 +409,7 @@
     });
 
     let currentScreen = 0;
+    let mountedScreen = -1;
     let hours = 0;
     let minutes = 45;
     let seconds = 0;
@@ -761,16 +768,67 @@
       `;
     }
 
+    function updateScreen3InPlace(nowStr) {
+      const totalMs = Math.max(1000, totalSecondsPlanned * 1000);
+      const elapsedMs = Math.max(0, totalMs - remainingMs);
+      const ratio = Math.min(1, elapsedMs / totalMs);
+      const widthPct = (ratio * 100).toFixed(1);
+      const pctInt = Math.round(ratio * 100);
+
+      const areaEl = document.getElementById("s3GrowingArea");
+      if (areaEl) {
+        areaEl.style.width = `${widthPct}%`;
+        areaEl.classList.toggle("warn", hasStartedOnce && remainingMs > 0 && ratio >= 0.8);
+        areaEl.classList.toggle("done", hasStartedOnce && remainingMs <= 0);
+        areaEl.classList.toggle("running", isRunning && remainingMs > 0);
+      }
+
+      const pctEl = document.getElementById("s3Pct");
+      if (pctEl) pctEl.textContent = `${pctInt}%`;
+
+      const startEl = document.getElementById("s3Start");
+      if (startEl) {
+        startEl.textContent = hasStartedOnce && startTimestamp ? formatShortClock(startTimestamp) : "--:--";
+      }
+
+      const nowEl = document.getElementById("s3Now");
+      if (nowEl) nowEl.textContent = nowStr.slice(0, 5);
+
+      const cdEl = document.getElementById("s3Countdown");
+      if (cdEl) {
+        const timeObj = formatHMS(remainingMs);
+        cdEl.textContent = timeObj.text;
+        cdEl.classList.toggle("has-hours", timeObj.hasHours);
+        cdEl.classList.toggle("blink-wait", !hasStartedOnce || !isRunning);
+      }
+
+      const dueEl = document.getElementById("s3Due");
+      if (dueEl) dueEl.textContent = formatShortClock(dueTimestamp);
+
+      const bottomEl = document.getElementById("s3Bottom");
+      if (bottomEl) {
+        bottomEl.textContent = !hasStartedOnce
+          ? "Unten START · Rot: Verlängerung"
+          : isRunning
+            ? `Läuft (${pctInt} %) · Oben PAUSE`
+            : remainingMs <= 0
+              ? "Zeit um · Rot: Verlängerung"
+              : "Pause · Ende wandert mit";
+      }
+    }
+
     function renderScreen() {
       const nowStr = formatNowClock();
       const overlayHtml = buildHoldOverlay();
 
       if (currentScreen === 0) {
+        mountedScreen = 0;
         lcdEl.innerHTML = `
-          <div class="fg top-bar"><span>Timer</span><span>Bereit</span></div>
+          <div class="fg top-bar"><span>Timer</span><span>Version 0.5</span></div>
           <div class="fg center-area">
             <div class="big-clock">${nowStr.slice(0, 5)}</div>
             <div class="sub-hint">Beide Zonen rechts (oder Display) HALTEN</div>
+            <div class="version-badge">Version 0.5</div>
           </div>
           <div class="fg bottom-bar">Cyan-Runde → Dauer einstellen</div>
           ${overlayHtml}
@@ -779,6 +837,7 @@
       }
 
       if (currentScreen === 1) {
+        mountedScreen = 1;
         lcdEl.innerHTML = `
           <div class="fg top-bar"><span>1/3 · Dauer</span><span>+/-</span></div>
           <div class="fg center-area">
@@ -814,6 +873,7 @@
       }
 
       if (currentScreen === 2) {
+        mountedScreen = 2;
         const baseSec = calcBaseSeconds();
         const totalSec = calcFinalDurationSeconds();
         const bonusSec = Math.max(0, totalSec - baseSec);
@@ -833,56 +893,42 @@
         return;
       }
 
-      const totalMs = Math.max(1000, totalSecondsPlanned * 1000);
-      const elapsedMs = Math.max(0, totalMs - remainingMs);
-      const ratio = Math.min(1, elapsedMs / totalMs);
-      const widthPct = (ratio * 100).toFixed(1);
-
-      let areaClass = "";
-      if (hasStartedOnce && remainingMs <= 0) areaClass = "done";
-      else if (hasStartedOnce && ratio >= 0.8) areaClass = "warn";
-
-      const runningClass = isRunning && remainingMs > 0 ? "running" : "";
-
-      const blinkClass = !hasStartedOnce || !isRunning ? "blink-wait" : "";
-      const timeObj = formatHMS(remainingMs);
-      const startDisplay = hasStartedOnce && startTimestamp ? formatShortClock(startTimestamp) : "--:--";
-      const statusBar = !hasStartedOnce
-        ? "Unten START · Rot: Verlängerung"
-        : isRunning
-          ? `Läuft (${Math.round(ratio * 100)} %) · Oben PAUSE`
-          : remainingMs <= 0
-            ? "Zeit um · Rot: Verlängerung"
-            : "Pause · Ende wandert mit";
-
-      lcdEl.innerHTML = `
-        <div class="growing-area ${areaClass} ${runningClass}" style="width: ${widthPct}%;"></div>
-        <div class="fg top-bar"><span>Timer (+${extraPercent}%)</span><span>${Math.round(ratio * 100)}%</span></div>
-        <div class="fg main-timer-grid">
-          <div class="side-time-box">
-            <div class="side-lbl">Start</div>
-            <div class="side-val">${startDisplay}</div>
+      if (mountedScreen !== 3) {
+        mountedScreen = 3;
+        lcdEl.innerHTML = `
+          <div id="s3GrowingArea" class="growing-area" style="width: 0%;"></div>
+          <div class="fg top-bar"><span>Timer (+${extraPercent}%)</span><span id="s3Pct">0%</span></div>
+          <div class="fg main-timer-grid">
+            <div class="side-time-box">
+              <div class="side-lbl">Start</div>
+              <div id="s3Start" class="side-val">--:--</div>
+            </div>
+            <div class="mid-timer-col">
+              <div id="s3Now" class="now-mini">${nowStr.slice(0, 5)}</div>
+              <div id="s3Countdown" class="countdown-mid blink-wait">45:00</div>
+            </div>
+            <div class="side-time-box">
+              <div class="side-lbl">Ende</div>
+              <div id="s3Due" class="side-val">--:--</div>
+            </div>
+            <div class="edge-labels">
+              <span class="vert-up-text vert-pause">PAUSE</span>
+              <span class="vert-up-text vert-start">START</span>
+            </div>
           </div>
-          <div class="mid-timer-col">
-            <div class="now-mini">${nowStr.slice(0, 5)}</div>
-            <div class="countdown-mid ${timeObj.hasHours ? "has-hours" : ""} ${blinkClass}">${timeObj.text}</div>
-          </div>
-          <div class="side-time-box">
-            <div class="side-lbl">Ende</div>
-            <div class="side-val">${formatShortClock(dueTimestamp)}</div>
-          </div>
-          <div class="edge-labels">
-            <span class="vert-up-text vert-pause">PAUSE</span>
-            <span class="vert-up-text vert-start">START</span>
-          </div>
-        </div>
-        <div class="fg bottom-bar">${statusBar}</div>
-        ${overlayHtml}
-      `;
+          <div id="s3Bottom" class="fg bottom-bar">Unten START · Rot: Verlängerung</div>
+          ${overlayHtml}
+        `;
+      }
+
+      updateScreen3InPlace(nowStr);
     }
 
     window.addEventListener("resize", () => {
-      if (holdStartTime === null) renderScreen();
+      if (holdStartTime === null) {
+        mountedScreen = -1;
+        renderScreen();
+      }
     });
 
     setInterval(() => {
