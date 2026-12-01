@@ -63,7 +63,6 @@
       50% { opacity: 0.35; }
     }
 
-    /* Umlaufender 2-Runden Hold-Rahmen über das gesamte Browserfenster */
     .hold-border-svg {
       position: absolute;
       inset: 0;
@@ -92,7 +91,26 @@
       padding-right: clamp(72px, 16vw, 130px);
     }
 
-    /* Zwei unsichtbare/dezente Touch-Zonen rechts oben & rechts unten */
+    .fs-btn {
+      position: fixed;
+      top: 8px;
+      left: 8px;
+      z-index: 8;
+      background: rgba(15, 23, 42, 0.85);
+      color: #cbd5e1;
+      border: 1px solid #334155;
+      border-radius: 7px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      cursor: pointer;
+    }
+    .fs-btn:active {
+      background: #1e293b;
+      color: #38bdf8;
+    }
+
     .right-touch-zones {
       position: absolute;
       top: 0;
@@ -133,6 +151,7 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      padding-left: 78px;
       font-size: clamp(11px, 2vw, 15px);
       text-transform: uppercase;
       letter-spacing: 0.7px;
@@ -299,6 +318,8 @@
 </head>
 <body>
 
+  <button id="btnFullscreen" class="fs-btn" type="button" title="Fullscreen">Fullscreen</button>
+
   <div id="lcd" class="lcd-screen"></div>
 
   <div class="right-touch-zones">
@@ -311,9 +332,25 @@
   </div>
 
   <script>
+    const btnFullscreen = document.getElementById("btnFullscreen");
     const lcdEl = document.getElementById("lcd");
     const zoneTopEl = document.getElementById("zoneTop");
     const zoneBottomEl = document.getElementById("zoneBottom");
+
+    btnFullscreen.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      try {
+        if (!document.fullscreenElement) {
+          await document.documentElement.requestFullscreen();
+        } else {
+          await document.exitFullscreen();
+        }
+      } catch (_) {}
+    });
+
+    document.addEventListener("fullscreenchange", () => {
+      btnFullscreen.textContent = document.fullscreenElement ? "Exit FS" : "Fullscreen";
+    });
 
     let currentScreen = 0;
     let hours = 0;
@@ -340,7 +377,6 @@
     let repeatTimeout = null;
     let repeatInterval = null;
 
-    // Multi-Touch-Status für die beiden rechten Zonen
     let topDown = false;
     let bottomDown = false;
     let comboUsed = false;
@@ -580,7 +616,6 @@
         zoneBottomEl.classList.add("pressed");
       }
 
-      // Beide rechten Zonen gleichzeitig gedrückt = Hardware "Beide Knöpfe"
       if (topDown && bottomDown) {
         clearRepeat();
         comboUsed = true;
@@ -632,7 +667,6 @@
     zoneBottomEl.addEventListener("pointercancel", () => handleZoneUp("bottom"));
     zoneBottomEl.addEventListener("pointerleave", () => handleZoneUp("bottom"));
 
-    // Ein-Finger-Komfort: Langes Drücken auf den Hauptbereich startet ebenfalls den 2-Runden-Hold
     lcdEl.addEventListener("pointerdown", (e) => {
       if (e.target.closest(".unit-box")) return;
       startHold(e);
