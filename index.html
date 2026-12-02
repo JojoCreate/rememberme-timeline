@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Timer – Version 0.8 (Fullscreen)</title>
+  <title>Timer – Version 0.9 (Fullscreen)</title>
   <style>
     * {
       box-sizing: border-box;
@@ -182,91 +182,44 @@
       text-overflow: ellipsis;
     }
 
-    /* 5s-Intro Styling */
-    .intro-title {
-      font-size: clamp(38px, 10vw, 76px);
-      font-weight: 900;
-      letter-spacing: 2px;
-      color: #f8fafc;
-      line-height: 1.05;
-      text-align: center;
-    }
-    .intro-step-label {
-      font-size: clamp(13px, 2.4vw, 18px);
-      font-weight: 700;
-      color: #38bdf8;
-      margin-top: 8px;
-      text-align: center;
-      min-height: 24px;
-    }
-    .intro-press-ring {
-      margin-top: 12px;
-      width: clamp(54px, 11vw, 76px);
-      height: clamp(54px, 11vw, 76px);
-      border-radius: 999px;
-      border: 3px solid #38bdf8;
-      background: rgba(56, 189, 248, 0.14);
-      display: flex;
+    /* Ruhiges Schultimer-Logo mit Farb-Füllung und rotem End-Blinken */
+    .splash-wrap {
+      position: relative;
+      display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: clamp(11px, 2vw, 14px);
-      font-weight: 800;
-      color: #bae6fd;
+      transition: opacity 0.35s ease;
+    }
+    .splash-wrap.fading {
       opacity: 0;
-      transform: scale(0.85);
-      transition: opacity 0.18s ease, transform 0.22s ease, background 0.22s ease;
     }
-    .intro-press-ring.active {
-      opacity: 1;
-      transform: scale(1.06);
-      background: rgba(56, 189, 248, 0.34);
-      box-shadow: 0 0 22px rgba(56, 189, 248, 0.55);
+    .splash-word-base {
+      font-size: clamp(44px, 12vw, 96px);
+      font-weight: 900;
+      letter-spacing: 2px;
+      line-height: 1;
+      color: rgba(148, 163, 184, 0.22);
     }
-    .intro-mini-hms {
-      display: flex;
-      gap: 8px;
-      margin-top: 10px;
-      font-size: clamp(18px, 4.2vw, 30px);
-      font-weight: 800;
-      font-variant-numeric: tabular-nums;
-      opacity: 0;
-      transition: opacity 0.2s ease;
+    .splash-word-fill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 0%;
+      overflow: hidden;
+      white-space: nowrap;
+      font-size: clamp(44px, 12vw, 96px);
+      font-weight: 900;
+      letter-spacing: 2px;
+      line-height: 1;
+      color: #2dd4bf;
+      text-shadow: 0 0 18px rgba(45, 212, 191, 0.35);
+      transition: color 0.2s ease, text-shadow 0.2s ease;
     }
-    .intro-mini-hms.visible {
-      opacity: 1;
-    }
-    .intro-start-pill {
-      margin-top: 10px;
-      padding: 8px 18px;
-      border-radius: 10px;
-      border: 1.5px solid #38bdf8;
-      background: rgba(15, 23, 42, 0.9);
-      color: #38bdf8;
-      font-size: clamp(13px, 2.5vw, 18px);
-      font-weight: 800;
-      letter-spacing: 0.8px;
-      opacity: 0;
-      transform: scale(0.95);
-      transition: opacity 0.2s ease, transform 0.2s ease, background 0.2s ease;
-    }
-    .intro-start-pill.visible {
-      opacity: 1;
-    }
-    .intro-start-pill.pressed {
-      background: rgba(56, 189, 248, 0.35);
-      color: #ffffff;
-      transform: scale(1.04);
-    }
-    .intro-clock-bottom {
-      font-size: clamp(15px, 3vw, 24px);
-      font-weight: 800;
-      color: #cbd5e1;
-      font-variant-numeric: tabular-nums;
-      opacity: 0;
-      transition: opacity 0.25s ease;
-    }
-    .intro-clock-bottom.visible {
-      opacity: 1;
+    .splash-word-fill.red-blink {
+      color: #f87171;
+      text-shadow: 0 0 22px rgba(248, 113, 113, 0.65);
+      animation: pulseEnd 0.45s ease-in-out infinite;
     }
 
     .big-clock {
@@ -518,10 +471,13 @@
       btnFullscreen.textContent = document.fullscreenElement ? "Exit FS" : "Fullscreen";
     });
 
-    const INTRO_TOTAL_MS = 5000;
-    let introActive = true;
-    let introStartMs = performance.now();
-    let introRafId = null;
+    // Ruhiger Schultimer-Start: füllt sich auf -> blinkt rot -> verschwindet
+    const SPLASH_FILL_MS = 1600;
+    const SPLASH_BLINK_MS = 950;
+    const SPLASH_FADE_MS = 350;
+    let splashActive = true;
+    let splashStartMs = performance.now();
+    let splashRafId = null;
 
     let currentScreen = 0;
     let mountedScreen = -1;
@@ -678,81 +634,50 @@
       rect.style.strokeDashoffset = dashOffset.toFixed(1);
     }
 
-    function finishIntro(skipToScreen0 = true) {
-      if (!introActive) return;
-      introActive = false;
-      if (introRafId) cancelAnimationFrame(introRafId);
-      introRafId = null;
+    function finishSplash() {
+      if (!splashActive) return;
+      splashActive = false;
+      if (splashRafId) cancelAnimationFrame(splashRafId);
+      splashRafId = null;
       mountedScreen = -1;
-      if (skipToScreen0) currentScreen = 0;
-      renderBorderState(false, 0);
+      currentScreen = 0;
       renderScreen();
     }
 
-    function runIntroLoop(now) {
-      if (!introActive) return;
-      const elapsed = now - introStartMs;
-      if (elapsed >= INTRO_TOTAL_MS) {
-        finishIntro(true);
+    function runSplashLoop(now) {
+      if (!splashActive) return;
+      const elapsed = now - splashStartMs;
+      const fillEl = document.getElementById("splashFill");
+      const wrapEl = document.getElementById("splashWrap");
+
+      if (elapsed <= SPLASH_FILL_MS) {
+        const pct = Math.min(100, (elapsed / SPLASH_FILL_MS) * 100);
+        if (fillEl) {
+          fillEl.style.width = `${pct.toFixed(1)}%`;
+          fillEl.classList.remove("red-blink");
+        }
+      } else if (elapsed <= SPLASH_FILL_MS + SPLASH_BLINK_MS) {
+        if (fillEl) {
+          fillEl.style.width = "100%";
+          fillEl.classList.add("red-blink");
+        }
+      } else if (elapsed <= SPLASH_FILL_MS + SPLASH_BLINK_MS + SPLASH_FADE_MS) {
+        if (fillEl) {
+          fillEl.style.width = "100%";
+          fillEl.classList.add("red-blink");
+        }
+        if (wrapEl) wrapEl.classList.add("fading");
+      } else {
+        finishSplash();
         return;
       }
 
-      const nowStr = formatNowClock();
-      const clockBottomEl = document.getElementById("introClockBottom");
-      const stepLabelEl = document.getElementById("introStepLabel");
-      const pressRingEl = document.getElementById("introPressRing");
-      const hmsDemoEl = document.getElementById("introMiniHms");
-      const startDemoEl = document.getElementById("introStartPill");
-
-      if (clockBottomEl) {
-        clockBottomEl.textContent = nowStr.slice(0, 5);
-        clockBottomEl.classList.toggle("visible", elapsed >= 700);
-      }
-
-      if (elapsed < 1200) {
-        if (stepLabelEl) stepLabelEl.textContent = "Uhrzeit & Bereit";
-        if (pressRingEl) pressRingEl.classList.remove("active");
-        if (hmsDemoEl) hmsDemoEl.classList.remove("visible");
-        if (startDemoEl) startDemoEl.classList.remove("visible", "pressed");
-        renderBorderState(false, 0);
-      } else if (elapsed < 2450) {
-        const p = (elapsed - 1200) / 1250;
-        if (stepLabelEl) stepLabelEl.textContent = "Halten → Cyan-Rahmen baut sich auf";
-        if (pressRingEl) {
-          pressRingEl.textContent = "HALTEN";
-          pressRingEl.classList.add("active");
-        }
-        if (hmsDemoEl) hmsDemoEl.classList.remove("visible");
-        if (startDemoEl) startDemoEl.classList.remove("visible", "pressed");
-        renderBorderState(false, p);
-      } else if (elapsed < 3700) {
-        const p = (elapsed - 2450) / 1250;
-        if (stepLabelEl) stepLabelEl.textContent = "Dauer einstellen · nochmal bis Cyan halten";
-        if (pressRingEl) {
-          pressRingEl.textContent = "CYAN";
-          pressRingEl.classList.add("active");
-        }
-        if (hmsDemoEl) hmsDemoEl.classList.add("visible");
-        if (startDemoEl) startDemoEl.classList.remove("visible", "pressed");
-        renderBorderState(false, p);
-      } else {
-        const pStart = (elapsed - 3700) / 1300;
-        if (stepLabelEl) stepLabelEl.textContent = "Timer bereit · auf START drücken";
-        if (pressRingEl) pressRingEl.classList.remove("active");
-        if (hmsDemoEl) hmsDemoEl.classList.remove("visible");
-        if (startDemoEl) {
-          startDemoEl.classList.add("visible");
-          startDemoEl.classList.toggle("pressed", pStart >= 0.45);
-        }
-        renderBorderState(false, 0);
-      }
-
-      introRafId = requestAnimationFrame(runIntroLoop);
+      splashRafId = requestAnimationFrame(runSplashLoop);
     }
 
     function startHold(e) {
-      if (introActive) {
-        finishIntro(true);
+      if (splashActive) {
+        finishSplash();
         return;
       }
       if (e) e.preventDefault();
@@ -843,8 +768,8 @@
     }
 
     lcdEl.addEventListener("pointerdown", (e) => {
-      if (introActive) {
-        finishIntro(true);
+      if (splashActive) {
+        finishSplash();
         return;
       }
       if (e.target.closest("button, .unit-box")) return;
@@ -941,20 +866,17 @@
       const nowStr = formatNowClock();
       const overlayHtml = buildHoldOverlay();
 
-      if (introActive) {
+      if (splashActive) {
         mountedScreen = -2;
         lcdEl.innerHTML = `
-          <div class="fg top-bar"><span>Intro · 5s</span><span>Version 0.8</span></div>
+          <div class="fg top-bar"><span></span><span>Version 0.9</span></div>
           <div class="fg center-area">
-            <div class="intro-title">Schultimer</div>
-            <div id="introStepLabel" class="intro-step-label">Uhrzeit &amp; Bereit</div>
-            <div id="introPressRing" class="intro-press-ring">HALTEN</div>
-            <div id="introMiniHms" class="intro-mini-hms">00 : 45 : 00</div>
-            <div id="introStartPill" class="intro-start-pill">START</div>
+            <div id="splashWrap" class="splash-wrap">
+              <span class="splash-word-base">Schultimer</span>
+              <span id="splashFill" class="splash-word-fill" style="width: 0%;">Schultimer</span>
+            </div>
           </div>
-          <div class="fg bottom-bar">
-            <div id="introClockBottom" class="intro-clock-bottom">${nowStr.slice(0, 5)}</div>
-          </div>
+          <div class="fg bottom-bar"></div>
           ${overlayHtml}
         `;
         return;
@@ -963,11 +885,11 @@
       if (currentScreen === 0) {
         mountedScreen = 0;
         lcdEl.innerHTML = `
-          <div class="fg top-bar"><span>Timer</span><span>Version 0.8</span></div>
+          <div class="fg top-bar"><span>Timer</span><span>Version 0.9</span></div>
           <div class="fg center-area">
             <div class="big-clock">${nowStr.slice(0, 5)}</div>
             <div class="sub-hint">Display HALTEN für Screen-Wechsel</div>
-            <div class="version-badge">Version 0.8</div>
+            <div class="version-badge">Version 0.9</div>
           </div>
           <div class="fg bottom-bar">Cyan-Runde → Dauer einstellen</div>
           ${overlayHtml}
@@ -1098,7 +1020,7 @@
     });
 
     setInterval(() => {
-      if (holdStartTime !== null || introActive) return;
+      if (holdStartTime !== null || splashActive) return;
       if (currentScreen === 3) {
         if (isRunning) {
           remainingMs -= 1000;
@@ -1114,8 +1036,8 @@
     }, 1000);
 
     renderScreen();
-    introStartMs = performance.now();
-    introRafId = requestAnimationFrame(runIntroLoop);
+    splashStartMs = performance.now();
+    splashRafId = requestAnimationFrame(runSplashLoop);
   </script>
 </body>
 </html>
