@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Timer – Version 0.6 (Fullscreen)</title>
+  <title>Timer – Version 0.7 (Fullscreen)</title>
   <style>
     * {
       box-sizing: border-box;
@@ -293,24 +293,60 @@
       flex: 1;
     }
     .side-time-box {
+      position: relative;
+      overflow: hidden;
       background: rgba(11, 15, 21, 0.82);
       border: 1px solid #334155;
       border-radius: 10px;
       padding: clamp(8px, 1.8vh, 14px) 6px;
       text-align: center;
     }
+    .side-time-box.paused-glimmer {
+      border-color: rgba(251, 191, 36, 0.65);
+      box-shadow: 0 0 14px rgba(251, 191, 36, 0.18);
+    }
+    .side-time-box.paused-glimmer::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: -85%;
+      width: 85%;
+      background: linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0) 0%,
+        rgba(253, 230, 138, 0.12) 38%,
+        rgba(254, 243, 199, 0.34) 52%,
+        rgba(253, 230, 138, 0.12) 66%,
+        rgba(255, 255, 255, 0) 100%
+      );
+      animation: endGlimmer 2.6s ease-in-out infinite;
+      pointer-events: none;
+    }
+    @keyframes endGlimmer {
+      0% { left: -85%; }
+      100% { left: 120%; }
+    }
+
     .side-lbl {
+      position: relative;
+      z-index: 1;
       font-size: clamp(10px, 1.7vw, 13px);
       text-transform: uppercase;
       color: #94a3b8;
       letter-spacing: 0.4px;
     }
     .side-val {
+      position: relative;
+      z-index: 1;
       font-size: clamp(16px, 3.4vw, 28px);
       font-weight: 800;
       color: #f8fafc;
       margin-top: 4px;
       font-variant-numeric: tabular-nums;
+    }
+    .side-time-box.paused-glimmer .side-val {
+      color: #fde68a;
     }
 
     .mid-timer-col {
@@ -361,7 +397,7 @@
       color: #fbbf24;
       border-color: rgba(251, 191, 36, 0.55);
     }
-    .toggle-run-btn.is-continue {
+    .toggle-run-btn.is-start {
       color: #38bdf8;
       border-color: rgba(56, 189, 248, 0.55);
     }
@@ -673,6 +709,7 @@
       const ratio = Math.min(1, elapsedMs / totalMs);
       const widthPct = (ratio * 100).toFixed(1);
       const pctInt = Math.round(ratio * 100);
+      const isPausedWithProgress = hasStartedOnce && !isRunning && remainingMs > 0;
 
       const areaEl = document.getElementById("s3GrowingArea");
       if (areaEl) {
@@ -701,20 +738,25 @@
         cdEl.classList.toggle("blink-wait", !hasStartedOnce || !isRunning);
       }
 
+      const dueBoxEl = document.getElementById("s3DueBox");
+      if (dueBoxEl) {
+        dueBoxEl.classList.toggle("paused-glimmer", isPausedWithProgress);
+      }
+
       const dueEl = document.getElementById("s3Due");
       if (dueEl) dueEl.textContent = formatShortClock(dueTimestamp);
 
       const toggleBtn = document.getElementById("s3ToggleBtn");
       if (toggleBtn) {
-        toggleBtn.textContent = isRunning ? "PAUSE" : "WEITER";
+        toggleBtn.textContent = isRunning ? "PAUSE" : "START";
         toggleBtn.classList.toggle("is-pause", isRunning);
-        toggleBtn.classList.toggle("is-continue", !isRunning);
+        toggleBtn.classList.toggle("is-start", !isRunning);
       }
 
       const bottomEl = document.getElementById("s3Bottom");
       if (bottomEl) {
         bottomEl.textContent = !hasStartedOnce
-          ? "WEITER startet Timer · Rot: Verlängerung"
+          ? "START startet Timer · Rot: Verlängerung"
           : isRunning
             ? `Läuft (${pctInt} %) · PAUSE hält an`
             : remainingMs <= 0
@@ -730,11 +772,11 @@
       if (currentScreen === 0) {
         mountedScreen = 0;
         lcdEl.innerHTML = `
-          <div class="fg top-bar"><span>Timer</span><span>Version 0.6</span></div>
+          <div class="fg top-bar"><span>Timer</span><span>Version 0.7</span></div>
           <div class="fg center-area">
             <div class="big-clock">${nowStr.slice(0, 5)}</div>
             <div class="sub-hint">Display HALTEN für Screen-Wechsel</div>
-            <div class="version-badge">Version 0.6</div>
+            <div class="version-badge">Version 0.7</div>
           </div>
           <div class="fg bottom-bar">Cyan-Runde → Dauer einstellen</div>
           ${overlayHtml}
@@ -815,7 +857,7 @@
             </div>
             <div class="pct-sub">Gesamt: ${totalFmt} (${bonusLabel})</div>
           </div>
-          <div class="fg bottom-bar">Display halten: Cyan Timer · Rot Dauer</div>
+          <div class="fg bottom-bar">Cyan: Timer · Rot: Dauer</div>
           ${overlayHtml}
         `;
 
@@ -838,13 +880,13 @@
               <div id="s3Now" class="now-mini">${nowStr.slice(0, 5)}</div>
               <div id="s3Countdown" class="countdown-mid blink-wait">45:00</div>
             </div>
-            <div class="side-time-box">
+            <div id="s3DueBox" class="side-time-box">
               <div class="side-lbl">Ende</div>
               <div id="s3Due" class="side-val">--:--</div>
             </div>
-            <button id="s3ToggleBtn" class="toggle-run-btn is-continue" type="button">WEITER</button>
+            <button id="s3ToggleBtn" class="toggle-run-btn is-start" type="button">START</button>
           </div>
-          <div id="s3Bottom" class="fg bottom-bar">WEITER startet Timer · Rot: Verlängerung</div>
+          <div id="s3Bottom" class="fg bottom-bar">START startet Timer · Rot: Verlängerung</div>
           ${overlayHtml}
         `;
 
