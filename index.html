@@ -135,10 +135,9 @@
       width: 100%;
     }
 
-    .fs-btn {
+    .top-ctrl-btn {
       position: fixed;
       top: 8px;
-      left: 8px;
       z-index: 8;
       background: rgba(15, 23, 42, 0.85);
       color: #cbd5e1;
@@ -150,9 +149,15 @@
       letter-spacing: 0.4px;
       cursor: pointer;
     }
-    .fs-btn:active {
+    .top-ctrl-btn:active {
       background: #1e293b;
       color: #38bdf8;
+    }
+    .fs-btn {
+      left: 8px;
+    }
+    .imp-btn {
+      right: 8px;
     }
 
     .top-bar {
@@ -160,6 +165,7 @@
       justify-content: space-between;
       align-items: center;
       padding-left: 78px;
+      padding-right: 78px;
       font-size: clamp(11px, 2vw, 15px);
       text-transform: uppercase;
       letter-spacing: 0.7px;
@@ -186,12 +192,20 @@
     .splash-wrap {
       position: relative;
       display: inline-flex;
+      flex-direction: column;
       align-items: center;
       justify-content: center;
+      gap: 10px;
       transition: opacity 0.35s ease;
     }
     .splash-wrap.fading {
       opacity: 0;
+    }
+    .splash-word-stack {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
     .splash-word-base {
       font-size: clamp(44px, 12vw, 96px);
@@ -220,6 +234,12 @@
       color: #f87171;
       text-shadow: 0 0 22px rgba(248, 113, 113, 0.65);
       animation: pulseEnd 0.45s ease-in-out infinite;
+    }
+    .splash-privacy {
+      font-size: clamp(11px, 2vw, 14px);
+      color: #94a3b8;
+      letter-spacing: 0.3px;
+      text-align: center;
     }
 
     .big-clock {
@@ -444,16 +464,103 @@
     .toggle-run-btn:active {
       transform: scale(0.97);
     }
+
+    /* Impressum-Modal */
+    .imprint-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      background: rgba(2, 6, 23, 0.82);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .imprint-backdrop.open {
+      display: flex;
+    }
+    .imprint-card {
+      width: min(460px, 100%);
+      max-height: 85vh;
+      overflow-y: auto;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      padding: 18px 20px;
+      color: #e2e8f0;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .imprint-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      border-bottom: 1px solid #1e293b;
+      padding-bottom: 8px;
+    }
+    .imprint-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: #f8fafc;
+    }
+    .imprint-close {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .imprint-block {
+      font-size: 13px;
+      line-height: 1.5;
+      color: #cbd5e1;
+      margin-bottom: 12px;
+      white-space: pre-line;
+    }
+    .imprint-note {
+      font-size: 12px;
+      line-height: 1.45;
+      color: #94a3b8;
+      border-top: 1px solid #1e293b;
+      padding-top: 10px;
+    }
   </style>
 </head>
 <body>
 
-  <button id="btnFullscreen" class="fs-btn" type="button" title="Fullscreen">Fullscreen</button>
+  <button id="btnFullscreen" class="top-ctrl-btn fs-btn" type="button" title="Fullscreen">Fullscreen</button>
+  <button id="btnImprint" class="top-ctrl-btn imp-btn" type="button" title="Impressum">Impressum</button>
 
   <div id="lcd" class="lcd-screen"></div>
 
+  <div id="imprintModal" class="imprint-backdrop" role="dialog" aria-modal="true" aria-labelledby="imprintHeading">
+    <div class="imprint-card">
+      <div class="imprint-head">
+        <div id="imprintHeading" class="imprint-title">Impressum</div>
+        <button id="btnCloseImprint" class="imprint-close" type="button">Schließen</button>
+      </div>
+      <div class="imprint-block">Angaben gemäß § 5 DDG:
+Johannes Parth 
+Anhalter Straße 6 
+80809 München 
+
+Kontakt:
+manchmalreichtesmenschzusein@tutanota.com</div>
+      <div class="imprint-note">
+        Datenschutz: Diese Web-Anwendung setzt keine Cookies, verwendet kein Tracking und verarbeitet Timer-Eingaben nur lokal im Browser. Beim Abruf der Seite fallen beim Hosting-Anbieter technisch übliche Verbindungsdaten an.
+      </div>
+    </div>
+  </div>
+
   <script>
     const btnFullscreen = document.getElementById("btnFullscreen");
+    const btnImprint = document.getElementById("btnImprint");
+    const btnCloseImprint = document.getElementById("btnCloseImprint");
+    const imprintModal = document.getElementById("imprintModal");
     const lcdEl = document.getElementById("lcd");
 
     btnFullscreen.addEventListener("click", async (e) => {
@@ -469,6 +576,22 @@
 
     document.addEventListener("fullscreenchange", () => {
       btnFullscreen.textContent = document.fullscreenElement ? "Exit FS" : "Fullscreen";
+    });
+
+    btnImprint.addEventListener("click", (e) => {
+      e.stopPropagation();
+      imprintModal.classList.add("open");
+    });
+
+    btnCloseImprint.addEventListener("click", (e) => {
+      e.stopPropagation();
+      imprintModal.classList.remove("open");
+    });
+
+    imprintModal.addEventListener("click", (e) => {
+      if (e.target === imprintModal) {
+        imprintModal.classList.remove("open");
+      }
     });
 
     // Ruhiger Schultimer-Start: füllt sich auf -> blinkt rot -> verschwindet
@@ -676,6 +799,7 @@
     }
 
     function startHold(e) {
+      if (imprintModal.classList.contains("open")) return;
       if (splashActive) {
         finishSplash();
         return;
@@ -768,6 +892,7 @@
     }
 
     lcdEl.addEventListener("pointerdown", (e) => {
+      if (imprintModal.classList.contains("open")) return;
       if (splashActive) {
         finishSplash();
         return;
@@ -872,8 +997,11 @@
           <div class="fg top-bar"><span></span><span>Version 0.9</span></div>
           <div class="fg center-area">
             <div id="splashWrap" class="splash-wrap">
-              <span class="splash-word-base">Schultimer</span>
-              <span id="splashFill" class="splash-word-fill" style="width: 0%;">Schultimer</span>
+              <div class="splash-word-stack">
+                <span class="splash-word-base">Schultimer</span>
+                <span id="splashFill" class="splash-word-fill" style="width: 0%;">Schultimer</span>
+              </div>
+              <div class="splash-privacy">Keine Cookies · Kein Tracking · Lokal im Browser</div>
             </div>
           </div>
           <div class="fg bottom-bar"></div>
