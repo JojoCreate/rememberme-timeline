@@ -188,7 +188,6 @@
       text-overflow: ellipsis;
     }
 
-    /* Ruhiges Schultimer-Logo mit Farb-Füllung und rotem End-Blinken */
     .splash-wrap {
       position: relative;
       display: inline-flex;
@@ -465,7 +464,6 @@
       transform: scale(0.97);
     }
 
-    /* Impressum-Modal */
     .imprint-backdrop {
       position: fixed;
       inset: 0;
@@ -544,8 +542,8 @@
         <button id="btnCloseImprint" class="imprint-close" type="button">Schließen</button>
       </div>
       <div class="imprint-block">Angaben gemäß § 5 DDG:
-Johannes Parth 
-Anhalter Straße 6 
+Johannes Parth
+Anhalter Straße 6
 80809 München 
 
 Kontakt:
@@ -594,7 +592,6 @@ manchmalreichtesmenschzusein@tutanota.com</div>
       }
     });
 
-    // Ruhiger Schultimer-Start: füllt sich auf -> blinkt rot -> verschwindet
     const SPLASH_FILL_MS = 1600;
     const SPLASH_BLINK_MS = 950;
     const SPLASH_FADE_MS = 350;
@@ -615,6 +612,7 @@ manchmalreichtesmenschzusein@tutanota.com</div>
     let remainingMs = 45 * 60 * 1000;
     let hasStartedOnce = false;
     let isRunning = false;
+    let targetEndTimestamp = null;
     let startTimestamp = null;
     let dueTimestamp = null;
 
@@ -627,6 +625,21 @@ manchmalreichtesmenschzusein@tutanota.com</div>
 
     let repeatTimeout = null;
     let repeatInterval = null;
+
+    function syncClockState(nowMs = Date.now()) {
+      if (isRunning && targetEndTimestamp !== null) {
+        remainingMs = Math.max(0, targetEndTimestamp - nowMs);
+        dueTimestamp = targetEndTimestamp;
+        if (remainingMs <= 0) {
+          remainingMs = 0;
+          isRunning = false;
+          targetEndTimestamp = null;
+        }
+      } else if (hasStartedOnce && remainingMs > 0) {
+        // Während der Pause wandert das geplante Ende mit der aktuellen Echtzeit mit
+        dueTimestamp = nowMs + remainingMs;
+      }
+    }
 
     function getPerimeter() {
       const w = Math.max(10, window.innerWidth - 6);
@@ -677,13 +690,15 @@ manchmalreichtesmenschzusein@tutanota.com</div>
     }
 
     function enterScreen3() {
+      const nowMs = Date.now();
       currentScreen = 3;
       totalSecondsPlanned = calcFinalDurationSeconds();
       remainingMs = totalSecondsPlanned * 1000;
       hasStartedOnce = false;
       isRunning = false;
+      targetEndTimestamp = null;
       startTimestamp = null;
-      dueTimestamp = Date.now() + remainingMs;
+      dueTimestamp = nowMs + remainingMs;
       renderScreen();
     }
 
@@ -704,16 +719,23 @@ manchmalreichtesmenschzusein@tutanota.com</div>
     }
 
     function toggleRunOnScreen3() {
+      const nowMs = Date.now();
+      syncClockState(nowMs);
+
       if (isRunning) {
+        remainingMs = targetEndTimestamp !== null ? Math.max(0, targetEndTimestamp - nowMs) : remainingMs;
         isRunning = false;
+        targetEndTimestamp = null;
+        dueTimestamp = nowMs + remainingMs;
       } else {
         if (remainingMs <= 0) remainingMs = totalSecondsPlanned * 1000;
         if (!hasStartedOnce) {
-          startTimestamp = Date.now();
+          startTimestamp = nowMs;
           hasStartedOnce = true;
         }
         isRunning = true;
-        dueTimestamp = Date.now() + remainingMs;
+        targetEndTimestamp = nowMs + remainingMs;
+        dueTimestamp = targetEndTimestamp;
       }
       renderScreen();
     }
@@ -736,7 +758,9 @@ manchmalreichtesmenschzusein@tutanota.com</div>
       actionCommitted = true;
       flashScreen("back");
       if (currentScreen === 3) {
+        syncClockState(Date.now());
         isRunning = false;
+        targetEndTimestamp = null;
         currentScreen = 2;
       } else if (currentScreen === 2) {
         currentScreen = 1;
@@ -1140,6 +1164,21 @@ manchmalreichtesmenschzusein@tutanota.com</div>
       updateScreen3InPlace(nowStr);
     }
 
+    function handleReturnToView() {
+      syncClockState(Date.now());
+      if (holdStartTime === null && !splashActive) {
+        renderScreen();
+      }
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        handleReturnToView();
+      }
+    });
+
+    window.addEventListener("focus", handleReturnToView);
+
     window.addEventListener("resize", () => {
       if (holdStartTime === null) {
         mountedScreen = -1;
@@ -1149,17 +1188,7 @@ manchmalreichtesmenschzusein@tutanota.com</div>
 
     setInterval(() => {
       if (holdStartTime !== null || splashActive) return;
-      if (currentScreen === 3) {
-        if (isRunning) {
-          remainingMs -= 1000;
-          if (remainingMs <= 0) {
-            remainingMs = 0;
-            isRunning = false;
-          }
-        } else if (hasStartedOnce && remainingMs > 0) {
-          dueTimestamp += 1000;
-        }
-      }
+      syncClockState(Date.now());
       renderScreen();
     }, 1000);
 
