@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Windows Update – Weihnachtsfeier Edition</title>
+  <style>
+    :root {
+      --win-blue: #0078d7;
+      --win-dark-blue: #005a9e;
+      --bsod-blue: #0078d7;
+      --text-color: #ffffff;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    body {
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+      background: radial-gradient(circle at center, var(--win-blue) 0%, var(--win-dark-blue) 100%);
+      color: var(--text-color);
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+    }
+
+    /* Update Screen */
+    #update-screen {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 90%;
+      max-width: 720px;
+      padding: 20px;
+      transition: filter 0.1s ease;
+    }
+
+    /* Glitch-Effekt ab 95% */
+    .glitch {
+      animation: glitchAnim 0.25s infinite;
+    }
+
+    @keyframes glitchAnim {
+      0% { transform: translate(0, 0); filter: hue-rotate(0deg); }
+      20% { transform: translate(-2px, 1px); filter: contrast(1.2); }
+      40% { transform: translate(2px, -1px); }
+      60% { transform: translate(-1px, -2px); opacity: 0.92; }
+      80% { transform: translate(1px, 2px); }
+      100% { transform: translate(0, 0); filter: hue-rotate(0deg); }
+    }
+
+    /* Klassischer Windows Punktekreisel */
+    .spinner {
+      position: relative;
+      width: 58px;
+      height: 58px;
+      margin-bottom: 36px;
+    }
+
+    .dot {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      transform: rotate(225deg);
+      animation-iteration-count: infinite;
+      animation-name: orbit;
+      animation-duration: 5.5s;
+    }
+
+    .dot::after {
+      content: "";
+      position: absolute;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #ffffff;
+      left: 50%;
+      top: 0;
+      transform: translateX(-50%);
+    }
+
+    .dot:nth-child(2) { animation-delay: 240ms; }
+    .dot:nth-child(3) { animation-delay: 480ms; }
+    .dot:nth-child(4) { animation-delay: 720ms; }
+    .dot:nth-child(5) { animation-delay: 960ms; }
+
+    @keyframes orbit {
+      0%   { transform: rotate(225deg); opacity: 1; animation-timing-function: ease-out; }
+      7%   { transform: rotate(345deg); animation-timing-function: linear; }
+      30%  { transform: rotate(455deg); animation-timing-function: ease-in-out; }
+      39%  { transform: rotate(690deg); animation-timing-function: linear; }
+      70%  { transform: rotate(815deg); opacity: 1; animation-timing-function: ease-out; }
+      75%  { transform: rotate(945deg); animation-timing-function: ease-out; }
+      76%  { transform: rotate(945deg); opacity: 0; }
+      100% { transform: rotate(945deg); opacity: 0; }
+    }
+
+    .headline {
+      font-size: 28px;
+      font-weight: 300;
+      margin-bottom: 10px;
+      letter-spacing: 0.3px;
+    }
+
+    .subline {
+      font-size: 18px;
+      font-weight: 300;
+      opacity: 0.9;
+      min-height: 28px;
+      margin-bottom: 26px;
+      transition: opacity 0.4s ease;
+    }
+
+    /* Fortschrittsbalken */
+    .progress-container {
+      width: 100%;
+      max-width: 460px;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.22);
+      border-radius: 5px;
+      overflow: hidden;
+      margin-bottom: 14px;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: #ffffff;
+      border-radius: 5px;
+      transition: width 0.2s linear;
+    }
+
+    .progress-meta {
+      font-size: 14px;
+      opacity: 0.85;
+      font-weight: 300;
+      display: flex;
+      gap: 18px;
+      justify-content: center;
+    }
+
+    /* Bluescreen (BSOD) */
+    #bsod-screen {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background-color: var(--bsod-blue);
+      color: #ffffff;
+      padding: 8% 10%;
+      text-align: left;
+      flex-direction: column;
+      justify-content: center;
+      z-index: 100;
+    }
+
+    .bsod-face {
+      font-size: 110px;
+      font-weight: 300;
+      line-height: 1;
+      margin-bottom: 28px;
+    }
+
+    .bsod-title {
+      font-size: 28px;
+      font-weight: 300;
+      max-width: 820px;
+      line-height: 1.45;
+      margin-bottom: 28px;
+    }
+
+    .bsod-progress {
+      font-size: 24px;
+      font-weight: 300;
+      margin-bottom: 42px;
+    }
+
+    .bsod-footer {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      flex-wrap: wrap;
+    }
+
+    /* Platzhalter QR-Code im SVG-Stil */
+    .qr-box {
+      width: 110px;
+      height: 110px;
+      background: #ffffff;
+      padding: 8px;
+      flex-shrink: 0;
+    }
+
+    .bsod-details {
+      font-size: 15px;
+      line-height: 1.65;
+      font-weight: 300;
+    }
+
+    .bsod-details code {
+      font-family: Consolas, monospace;
+      font-size: 15px;
+      opacity: 0.95;
+    }
+
+    /* Dezente Einstellungen (Zahnrad) */
+    #settings-btn {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #fff;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      font-size: 18px;
+      cursor: pointer;
+      opacity: 0.35;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 200;
+    }
+
+    #settings-btn:hover {
+      opacity: 1;
+      transform: rotate(30deg);
+    }
+
+    #settings-panel {
+      display: none;
+      position: fixed;
+      bottom: 68px;
+      right: 18px;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 10px;
+      padding: 16px;
+      width: 270px;
+      text-align: left;
+      z-index: 200;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+      font-size: 13px;
+    }
+
+    #settings-panel h4 {
+      margin-bottom: 10px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    #settings-panel label {
+      display: block;
+      margin-bottom: 6px;
+      opacity: 0.85;
+    }
+
+    #settings-panel input[type="time"] {
+      width: 100%;
+      padding: 7px 9px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.1);
+      color: #fff;
+      margin-bottom: 10px;
+      font-size: 14px;
+    }
+
+    .panel-btn {
+      width: 100%;
+      padding: 8px;
+      margin-top: 6px;
+      border: none;
+      border-radius: 6px;
+      background: #0078d7;
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .panel-btn.secondary {
+      background: rgba(255, 255, 255, 0.15);
+    }
+
+    .panel-btn:hover {
+      filter: brightness(1.12);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. Windows Update Bildschirm -->
+  <div id="update-screen">
+    <div class="spinner" aria-hidden="true">
+      <div class="dot"></div>
+      <div class="dot"></div>
+      <div class="dot"></div>
+      <div class="dot"></div>
+      <div class="dot"></div>
+    </div>
+
+    <div class="headline">
+      Updates werden verarbeitet <span id="percent-text">0</span> %
+    </div>
+    <div class="subline" id="status-message">
+      Initialisiere Jahresabschluss-Protokoll 2026...
+    </div>
+
+    <div class="progress-container">
+      <div class="progress-bar" id="progress-bar"></div>
+    </div>
+
+    <div class="progress-meta">
+      <span id="clock-display">--:--:--</span>
+      <span>Schalten Sie den Computer nicht aus.</span>
+    </div>
+  </div>
+
+  <!-- 2. Bluescreen für 2027 -->
+  <div id="bsod-screen">
+    <div class="bsod-face" id="bsod-face">:(</div>
+    <div class="bsod-title" id="bsod-title">
+      Die Weihnachtsfeier hat ein unerwartetes Problem festgestellt und muss neu gestartet werden.
+      Beweise für 2026 werden gesichert – das neue Jahr <strong>2027</strong> wird vorbereitet.
+    </div>
+    <div class="bsod-progress">100 % abgeschlossen</div>
+    <div class="bsod-footer">
+      <div class="qr-box" aria-hidden="true">
+        <!-- Minimalistisches QR-Code-Muster -->
+        <svg viewBox="0 0 21 21" width="100%" height="100%" fill="#0078d7">
+          <rect x="0" y="0" width="7" height="7"/><rect x="1" y="1" width="5" height="5" fill="#fff"/><rect x="2" y="2" width="3" height="3"/>
+          <rect x="14" y="0" width="7" height="7"/><rect x="15" y="1" width="5" height="5" fill="#fff"/><rect x="16" y="2" width="3" height="3"/>
+          <rect x="0" y="14" width="7" height="7"/><rect x="1" y="15" width="5" height="5" fill="#fff"/><rect x="2" y="16" width="3" height="3"/>
+          <rect x="9" y="2" width="2" height="2"/><rect x="11" y="4" width="2" height="2"/><rect x="9" y="7" width="3" height="2"/>
+          <rect x="2" y="9" width="2" height="3"/><rect x="5" y="10" width="3" height="2"/><rect x="9" y="11" width="2" height="2"/>
+          <rect x="13" y="9" width="2" height="3"/><rect x="16" y="10" width="3" height="2"/><rect x="10" y="14" width="3" height="3"/>
+          <rect x="15" y="15" width="2" height="2"/><rect x="18" y="17" width="3" height="3"/><rect x="12" y="18" width="2" height="3"/>
+        </svg>
+      </div>
+      <div class="bsod-details">
+        <div>Weitere Informationen finden Sie in der Personalakte oder beim Betriebsfest.</div>
+        <div>Halten Sie die Gläser bereit und nennen Sie diesen Code:</div>
+        <div style="margin-top: 6px;">Stoppcode: <code>HAPPY_NEW_YEAR_2027_AUDIT_FAILED</code></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. Dezentes Zahnrad-Menü -->
+  <button id="settings-btn" title="Einstellungen / Testmodus">⚙</button>
+  <div id="settings-panel">
+    <h4>Timer & Testmodus</h4>
+    <label for="target-time">Zielzeit (HH:MM:SS), bei der 100 % ist:</label>
+    <input type="time" id="target-time" step="1" value="00:00:00" />
+    <button class="panel-btn" id="apply-target">Zielzeit anwenden</button>
+    <button class="panel-btn secondary" id="test-10s">In 10 Sek. testen (BSOD)</button>
+    <button class="panel-btn secondary" id="reset-btn">Zurücksetzen (Mitternacht)</button>
+    <p style="margin-top: 10px; opacity: 0.65; font-size: 11px;">
+      Tipp: Bluescreen mit <strong>ESC</strong> oder <strong>R</strong> schließen.
+    </p>
+  </div>
+
+  <script>
+    const statusMessages = [
+      "Initialisiere Jahresabschluss-Protokoll 2026...",
+      "Bereinige Spesenabrechnungen aus dem 4. Quartal...",
+      "Synchronisiere vertrauliche E-Mails mit dem Vorstand...",
+      "Lösche Browser-Verlauf von ‚Chef_PC‘...",
+      "Überprüfe Zugriffsrechte für das Archiv (3. OG)...",
+      "Verschlüssele Weihnachtsfeier-Fotos...",
+      "Warten auf Rückmeldung aus der Buchhaltung...",
+      "Bitte schalten Sie den Computer nicht aus – die Beweissicherung läuft.",
+      "Prüfe Alibis für den Zeitraum 21:00 – 23:30 Uhr...",
+      "Leere Papierkorb ‚Vertraulich_NICHT_OEFFNEN‘...",
+      "Analysiere Fingerabdrücke auf der Kaffeemaschine...",
+      "Aktualisiere Sitzordnung für das nächste Jahr...",
+      "Entferne verdächtige Kalender-Einträge...",
+      "Sichere Restalkohol-Protokolle auf Netzlaufwerk Z:...",
+      "Lade neues Jahr 2027 herunter (nicht abbrechen)...",
+      "Fast fertig – letzte Spuren werden verwischt..."
+    ];
+
+    const updateScreen = document.getElementById("update-screen");
+    const bsodScreen = document.getElementById("bsod-screen");
+    const bsodFace = document.getElementById("bsod-face");
+    const percentText = document.getElementById("percent-text");
+    const progressBar = document.getElementById("progress-bar");
+    const statusEl = document.getElementById("status-message");
+    const clockDisplay = document.getElementById("clock-display");
+
+    const settingsBtn = document.getElementById("settings-btn");
+    const settingsPanel = document.getElementById("settings-panel");
+    const targetInput = document.getElementById("target-time");
+
+    let bsodActive = false;
+    let startTimestamp = getStartOfDay();
+    let targetTimestamp = getNextMidnight();
+    let msgIndex = 0;
+
+    function getStartOfDay() {
+      const d = new Date();
+      d.setHours(0, 0, 0, 0);
+      return d.getTime();
+    }
+
+    function getNextMidnight() {
+      const d = new Date();
+      d.setHours(24, 0, 0, 0);
+      return d.getTime();
+    }
+
+    function triggerBsod() {
+      if (bsodActive) return;
+      bsodActive = true;
+      updateScreen.style.display = "none";
+      updateScreen.classList.remove("glitch");
+      bsodScreen.style.display = "flex";
+      bsodFace.textContent = ":(";
+
+      // Nach 4 Sekunden wechselt der Smiley zu einem freundlichen :)
+      setTimeout(() => {
+        if (bsodActive) bsodFace.textContent = ":)";
+      }, 4000);
+    }
+
+    function resetToMidnight() {
+      bsodActive = false;
+      startTimestamp = getStartOfDay();
+      targetTimestamp = getNextMidnight();
+      bsodScreen.style.display = "none";
+      updateScreen.style.display = "flex";
+      updateScreen.classList.remove("glitch");
+      targetInput.value = "00:00:00";
+    }
+
+    // Statusmeldungen alle 5 Sekunden wechseln
+    setInterval(() => {
+      if (bsodActive) return;
+      statusEl.style.opacity = 0;
+      setTimeout(() => {
+        msgIndex = (msgIndex + 1) % statusMessages.length;
+        statusEl.textContent = statusMessages[msgIndex];
+        statusEl.style.opacity = 0.9;
+      }, 400);
+    }, 5000);
+
+    // Haupt-Timer-Schleife
+    function tick() {
+      const now = Date.now();
+      const dateObj = new Date(now);
+      clockDisplay.textContent = dateObj.toLocaleTimeString("de-DE");
+
+      if (bsodActive) return;
+
+      const total = targetTimestamp - startTimestamp;
+      const elapsed = now - startTimestamp;
+      let progress = total > 0 ? (elapsed / total) * 100 : 100;
+
+      if (progress < 0) progress = 0;
+      if (progress >= 100) {
+        progressBar.style.width = "100%";
+        percentText.textContent = "100";
+        triggerBsod();
+        return;
+      }
+
+      progressBar.style.width = progress.toFixed(2) + "%";
+      percentText.textContent = Math.floor(progress);
+
+      // Leichter Glitch-Effekt ab 95%
+      if (progress >= 95) {
+        updateScreen.classList.add("glitch");
+      } else {
+        updateScreen.classList.remove("glitch");
+      }
+    }
+
+    setInterval(tick, 100);
+    tick();
+
+    // UI-Steuerung
+    settingsBtn.addEventListener("click", () => {
+      settingsPanel.style.display =
+        settingsPanel.style.display === "block" ? "none" : "block";
+    });
+
+    document.getElementById("apply-target").addEventListener("click", () => {
+      const val = targetInput.value;
+      if (!val) return;
+      const [h, m, s] = val.split(":").map(Number);
+      const target = new Date();
+      target.setHours(h || 0, m || 0, s || 0, 0);
+      // Falls Zielzeit schon vorbei ist, auf nächsten Tag setzen
+      if (target.getTime() <= Date.now()) {
+        target.setDate(target.getDate() + 1);
+      }
+      bsodActive = false;
+      bsodScreen.style.display = "none";
+      updateScreen.style.display = "flex";
+      startTimestamp = Date.now();
+      targetTimestamp = target.getTime();
+      settingsPanel.style.display = "none";
+    });
+
+    document.getElementById("test-10s").addEventListener("click", () => {
+      bsodActive = false;
+      bsodScreen.style.display = "none";
+      updateScreen.style.display = "flex";
+      startTimestamp = Date.now();
+      targetTimestamp = Date.now() + 10000;
+      settingsPanel.style.display = "none";
+    });
+
+    document.getElementById("reset-btn").addEventListener("click", () => {
+      resetToMidnight();
+      settingsPanel.style.display = "none";
+    });
+
+    // Notfall-Tasten ESC oder R zum Verlassen des Bluescreens
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" || e.key.toLowerCase() === "r") {
+        resetToMidnight();
+      }
+    });
+  </script>
+</body>
+</html>
